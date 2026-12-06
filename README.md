@@ -1,19 +1,35 @@
-# FlowFarmaa — Hospital Outpatient Pharmacy & Cold-Chain System
+# FlowFarmaa Hospital Outpatient Pharmacy & Cold-Chain System
+
+![NestJS](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-7-47A248?logo=mongodb&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
 > [!CAUTION]
 > **Educational Portfolio Project Disclaimer**
 > FlowFarmaa is an educational portfolio project built to demonstrate full-stack backend concurrency control, polyglot persistence, workflow state machines, and role-based React UI engineering. **All patients, drugs, stock batches, allergy records, drug-drug interaction rules, and sensor readings are 100% fictional seed data.** This software must **NOT** be used for real medical, clinical, or pharmacy dispensing decisions.
+
+## Live Demo
+
+**[Try it live → fiyoraa.github.io/FlowFarmaa](https://fiyoraa.github.io/FlowFarmaa/)**
+
+The hosted demo runs in **Interactive Static Sandbox Mode**, so no backend is needed. Pick any of the 9 demo accounts on the login page and explore every role. Use the one-click **"Simulate Fridge A1 Excursion"** control to see the cold-chain reaction. Details: [docs/deployment.md](docs/deployment.md) and [ADR 0007](docs/decisions/0007-github-pages-static-demo-sandbox.md).
+
+## Highlights
+
+- **No overselling under concurrency:** FEFO batch reservation using `SELECT ... FOR UPDATE` and an append-only stock ledger.
+- **Workflow state machines** for prescriptions and pickup bookings, with all-or-nothing verification.
+- **Polyglot persistence:** PostgreSQL for transactions, MongoDB for sensor telemetry and audit logs.
+- **Cross-database reaction:** a refrigerator excursion quarantines batches and re-allocates active reservations automatically.
+- **Four role-based UIs** (Doctor, Pharmacist, Patient, Pharmacy Admin) with controlled-drug dual approval.
 
 ## Problem Statement
 
 Hospital outpatient pharmacies juggle strict safety, inventory, and service-time constraints simultaneously: doctors submit e-prescriptions while patients wait, pharmacists must verify allergies/interactions and reserve non-expired lots without overselling under concurrent load, patients queue unpredictably at pickup counters, and cold-chain refrigerators storing insulin or biologics risk silent spoilage if temperature excursions are not caught and reacted to immediately across active prescriptions.
 
 **FlowFarmaa** solves this end-to-end with an ACID PostgreSQL inventory ledger (`SELECT ... FOR UPDATE` + FEFO allocation), MongoDB time-series telemetry (`temperature_logs`, `excursion_events`, `audit_logs`), a cross-database excursion reaction engine, and role-based React interfaces for **Doctors**, **Pharmacists**, **Patients**, and **Pharmacy Admins**.
-
-## Live Demo & GitHub Pages (`github.io`)
-
-- **Live Demo (`github.io`):** `https://<your-github-username>.github.io/<your-repo-name>/` _(update after pushing to GitHub & enabling **Settings → Pages → GitHub Actions**)_
-- When deployed to GitHub Pages without a backend variable (`VITE_API_URL`), the frontend runs in **Interactive Static Sandbox Mode** with all 9 demo accounts and a one-click **"Simulate Fridge A1 Excursion"** control. See [docs/deployment.md](docs/deployment.md) and [ADR 0007](docs/decisions/0007-github-pages-static-demo-sandbox.md).
 
 ## Architecture Diagram
 
@@ -43,17 +59,6 @@ flowchart LR
 | **`PHARMACIST`**     | Depot-scoped status queue board (`NEEDS_ATTENTION` alert highlight), clinical safety verification (allergy conflicts, `MAJOR`/`MODERATE` drug interactions with audited override, projected FEFO batch split), `prepare → ready → dispense` transitions, second-pharmacist controlled-drug approval, counter pickup check-in & completion.                                                                                                    |
 | **`PATIENT`**        | Register via MRN + DOB, track 5-step prescription timeline, book/cancel pickup slots for `READY` prescriptions without overbooking, view `AT_RISK` and `NEEDS_ATTENTION` in-app alerts.                                                                                                                                                                                                                                                       |
 | **`PHARMACY_ADMIN`** | Everything a pharmacist can do plus Recharts analytics dashboard (Avg & P90 waiting times vs 30m/60m SLA targets, stock alerts, near-expiry value at risk, pickup utilization & no-show rate, controlled ledger summary, cold-chain timeline), drug formulary CRUD, batch receive/stock opname/discard, append-only ledger explorer, counter & slot management, refrigerator provisioning & excursion batch resolution (`DISCARD`/`RELEASE`). |
-
-## Screenshots / Demo Captures Checklist
-
-Place screenshots under `docs/screenshots/` before sharing on your portfolio/CV:
-
-1. `docs/screenshots/01-login-demo-accounts.png` — Login page with educational disclaimer & one-click demo accounts panel
-2. `docs/screenshots/02-doctor-create-prescription.png` — Patient allergy warning & multi-item formulary builder
-3. `docs/screenshots/03-pharmacist-safety-verify.png` — Clinical safety review, override reason gate, & FEFO batch split preview
-4. `docs/screenshots/04-patient-pickup-booking.png` — Patient 5-step timeline & counter pickup slot selector
-5. `docs/screenshots/05-cold-chain-excursion.png` — Cold-chain monitor showing `FRIDGE-A1` failure & batch `DISCARD`/`RELEASE` resolution
-6. `docs/screenshots/06-admin-analytics-dashboard.png` — Recharts waiting time vs SLA targets & temperature timeline charts
 
 ## Tech Stack
 
