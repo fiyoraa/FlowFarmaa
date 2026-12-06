@@ -1,0 +1,95 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: flowfarmaa
+          POSTGRES_PASSWORD: flowfarmaa
+          POSTGRES_DB: flowfarmaa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U flowfarmaa -d flowfarmaa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand(\"ping\").ok'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Build
+        run: npm run build
+
+      - name: Run database migration and seed against PostgreSQL and MongoDB
+        env:
+          DATABASE_URL: postgresql://flowfarmaa:flowfarmaa@localhost:5432/flowfarmaa?schema=public
+          MONGODB_URI: mongodb://127.0.0.1:27017/flowfarmaa
+        run: |
+          npm run db:migrate:deploy
+          npm run db:seed
+
+      - name: Test (including live PostgreSQL concurrency suite)
+        env:
+          DATABASE_URL: postgresql://flowfarmaa:flowfarmaa@localhost:5432/flowfarmaa?schema=public
+          MONGODB_URI: mongodb://127.0.0.1:27017/flowfarmaa
+          JWT_ACCESS_SECRET: ci-only-flowfarmaa-jwt-access-secret-minimum-32-chars
+        run: npm run test
+
+      - name: Verify /health endpoint against PostgreSQL and MongoDB
+        env:
+          NODE_ENV: test
+          PORT: 3000
+          DATABASE_URL: postgresql://flowfarmaa:flowfarmaa@localhost:5432/flowfarmaa?schema=public
+          MONGODB_URI: mongodb://127.0.0.1:27017/flowfarmaa
+          CORS_ORIGIN: http://localhost:5173
+          JWT_ACCESS_SECRET: ci-only-flowfarmaa-jwt-access-secret-minimum-32-chars
+        run: |
+          node apps/api/dist/main.js &
+          API_PID=$!
+          trap "kill $API_PID || true" EXIT
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:3000/health | grep -q '"status":"ok"'; then
+              echo "Health check passed"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Health check failed"
+          exit 1

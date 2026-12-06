@@ -1,0 +1,549 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// ENUMS
+// ============================================================================
+
+enum UserRole {
+  PATIENT
+  DOCTOR
+  PHARMACIST
+  PHARMACY_ADMIN
+}
+
+enum AllergySeverity {
+  MILD
+  MODERATE
+  SEVERE
+}
+
+enum DrugForm {
+  TABLET
+  CAPSULE
+  SYRUP
+  INJECTION
+  VIAL_PEN
+  INHALER
+  TOPICAL
+}
+
+enum InteractionSeverity {
+  MINOR
+  MODERATE
+  MAJOR
+}
+
+enum StorageLocationType {
+  AMBIENT_SHELF
+  REFRIGERATOR
+  CONTROLLED_VAULT
+}
+
+enum BatchStatus {
+  AVAILABLE
+  QUARANTINED
+  EXPIRED
+  DEPLETED
+}
+
+enum LedgerMovementType {
+  RECEIVE
+  RESERVE
+  RELEASE
+  DISPENSE
+  ADJUST
+  DISCARD
+}
+
+enum PrescriptionStatus {
+  SUBMITTED
+  VERIFIED
+  PREPARING
+  READY
+  DISPENSED
+  REJECTED
+  CANCELLED
+  EXPIRED
+  NEEDS_ATTENTION
+}
+
+enum ReservationStatus {
+  ACTIVE
+  DISPENSED
+  RELEASED
+}
+
+enum PickupBookingStatus {
+  CONFIRMED
+  CHECKED_IN
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum NotificationType {
+  LOW_STOCK
+  NEAR_EXPIRY
+  BATCH_EXPIRED
+  PRESCRIPTION_READY
+  PRESCRIPTION_NEEDS_ATTENTION
+  COLD_CHAIN_EXCURSION
+  PICKUP_AT_RISK
+  SYSTEM
+}
+
+// ============================================================================
+// CORE ORGANIZATION, AUTH, & PATIENTS
+// ============================================================================
+
+model Pharmacy {
+  id                         String   @id @default(uuid()) @db.Uuid
+  code                       String   @unique
+  name                       String
+  hospitalName               String   @map("hospital_name")
+  location                   String
+  nonCompoundedTargetMinutes Int      @default(30) @map("non_compounded_target_minutes")
+  compoundedTargetMinutes    Int      @default(60) @map("compounded_target_minutes")
+  prescriptionValidityDays   Int      @default(3) @map("prescription_validity_days")
+  readyHoldHours             Int      @default(24) @map("ready_hold_hours")
+  minRemainingShelfLifeDays  Int      @default(30) @map("min_remaining_shelf_life_days")
+  cancelCutoffMinutes        Int      @default(30) @map("cancel_cutoff_minutes")
+  isActive                   Boolean  @default(true) @map("is_active")
+  createdAt                  DateTime @default(now()) @map("created_at")
+  updatedAt                  DateTime @updatedAt @map("updated_at")
+
+  users            User[]
+  storageLocations StorageLocation[]
+  refrigerators    Refrigerator[]
+  batches          Batch[]
+  stockLedgers     StockLedger[]
+  prescriptions    Prescription[]
+  pickupCounters   PickupCounter[]
+  notifications    Notification[]
+
+  @@map("pharmacies")
+}
+
+model User {
+  id            String   @id @default(uuid()) @db.Uuid
+  email         String   @unique
+  passwordHash  String   @map("password_hash")
+  fullName      String   @map("full_name")
+  role          UserRole
+  pharmacyId    String?  @map("pharmacy_id") @db.Uuid
+  licenseNumber String?  @map("license_number")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  pharmacy                      Pharmacy?                   @relation(fields: [pharmacyId], references: [id], onDelete: Restrict)
+  refreshTokens                 RefreshToken[]
+  patientProfile                Patient?
+  doctorPrescriptions           Prescription[]              @relation("DoctorPrescriptions")
+  verifiedPrescriptions         Prescription[]              @relation("VerifierPrescriptions")
+  controlledApprovedPrescriptions Prescription[]            @relation("ControlledApproverPrescriptions")
+  dispensedPrescriptions        Prescription[]              @relation("DispenserPrescriptions")
+  stockLedgers                  StockLedger[]
+  statusChanges                 PrescriptionStatusHistory[]
+  notifications                 Notification[]
+
+  @@index([pharmacyId, role])
+  @@map("users")
+}
+
+model RefreshToken {
+  id                  String    @id @default(uuid()) @db.Uuid
+  userId              String    @map("user_id") @db.Uuid
+  tokenHash           String    @unique @map("token_hash")
+  expiresAt           DateTime  @map("expires_at")
+  revokedAt           DateTime? @map("revoked_at")
+  replacedByTokenHash String?   @map("replaced_by_token_hash")
+  createdAt           DateTime  @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, expiresAt])
+  @@map("refresh_tokens")
+}
+
+model Patient {
+  id                  String   @id @default(uuid()) @db.Uuid
+  userId              String?  @unique @map("user_id") @db.Uuid
+  medicalRecordNumber String   @unique @map("medical_record_number")
+  fullName            String   @map("full_name")
+  dateOfBirth         DateTime @map("date_of_birth") @db.Date
+  phone               String?
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  user           User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
+  allergies      PatientAllergy[]
+  prescriptions  Prescription[]
+  pickupBookings PickupBooking[]
+
+  @@index([medicalRecordNumber, dateOfBirth])
+  @@map("patients")
+}
+
+model PatientAllergy {
+  id           String          @id @default(uuid()) @db.Uuid
+  patientId    String          @map("patient_id") @db.Uuid
+  allergen     String
+  drugId       String?         @map("drug_id") @db.Uuid
+  severity     AllergySeverity
+  reactionNote String?         @map("reaction_note")
+  createdAt    DateTime        @default(now()) @map("created_at")
+
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Cascade)
+  drug    Drug?   @relation(fields: [drugId], references: [id], onDelete: SetNull)
+
+  @@unique([patientId, allergen])
+  @@index([patientId])
+  @@map("patient_allergies")
+}
+
+// ============================================================================
+// DRUG CATALOG, INTERACTIONS, STORAGE, & INVENTORY LEDGER
+// ============================================================================
+
+model Drug {
+  id                    String   @id @default(uuid()) @db.Uuid
+  sku                   String   @unique
+  genericName           String   @map("generic_name")
+  form                  DrugForm
+  strength              String
+  unit                  String   @default("unit")
+  drugClass             String   @map("drug_class")
+  isControlled          Boolean  @default(false) @map("is_controlled")
+  maxControlledQuantity Int?     @map("max_controlled_quantity")
+  requiresColdChain     Boolean  @default(false) @map("requires_cold_chain")
+  reorderLevel          Int      @default(20) @map("reorder_level")
+  unitPrice             Decimal  @default(0) @map("unit_price") @db.Decimal(12, 2)
+  isActive              Boolean  @default(true) @map("is_active")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  patientAllergies  PatientAllergy[]
+  interactionsAsA   DrugInteraction[]  @relation("DrugInteractionA")
+  interactionsAsB   DrugInteraction[]  @relation("DrugInteractionB")
+  batches           Batch[]
+  prescriptionItems PrescriptionItem[]
+
+  @@unique([genericName, form, strength])
+  @@index([drugClass])
+  @@index([isControlled])
+  @@index([requiresColdChain])
+  @@map("drugs")
+}
+
+model DrugInteraction {
+  id        String              @id @default(uuid()) @db.Uuid
+  drugAId   String              @map("drug_a_id") @db.Uuid
+  drugBId   String              @map("drug_b_id") @db.Uuid
+  severity  InteractionSeverity
+  note      String
+  createdAt DateTime            @default(now()) @map("created_at")
+
+  drugA Drug @relation("DrugInteractionA", fields: [drugAId], references: [id], onDelete: Cascade)
+  drugB Drug @relation("DrugInteractionB", fields: [drugBId], references: [id], onDelete: Cascade)
+
+  @@unique([drugAId, drugBId])
+  @@index([drugBId])
+  @@map("drug_interactions")
+}
+
+model StorageLocation {
+  id           String              @id @default(uuid()) @db.Uuid
+  pharmacyId   String              @map("pharmacy_id") @db.Uuid
+  code         String              @unique
+  name         String
+  locationType StorageLocationType @map("location_type")
+  createdAt    DateTime            @default(now()) @map("created_at")
+  updatedAt    DateTime            @updatedAt @map("updated_at")
+
+  pharmacy     Pharmacy      @relation(fields: [pharmacyId], references: [id], onDelete: Restrict)
+  refrigerator Refrigerator?
+  batches      Batch[]
+
+  @@index([pharmacyId, locationType])
+  @@map("storage_locations")
+}
+
+model Refrigerator {
+  id                  String   @id @default(uuid()) @db.Uuid
+  pharmacyId          String   @map("pharmacy_id") @db.Uuid
+  storageLocationId   String   @unique @map("storage_location_id") @db.Uuid
+  code                String   @unique
+  name                String
+  minTempCelsius      Decimal  @default(2.0) @map("min_temp_celsius") @db.Decimal(5, 2)
+  maxTempCelsius      Decimal  @default(8.0) @map("max_temp_celsius") @db.Decimal(5, 2)
+  maxExcursionMinutes Int      @default(30) @map("max_excursion_minutes")
+  sensorApiKeyHash    String   @map("sensor_api_key_hash")
+  isActive            Boolean  @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  pharmacy        Pharmacy        @relation(fields: [pharmacyId], references: [id], onDelete: Restrict)
+  storageLocation StorageLocation @relation(fields: [storageLocationId], references: [id], onDelete: Restrict)
+  batches         Batch[]
+
+  @@index([pharmacyId, isActive])
+  @@map("refrigerators")
+}
+
+model Batch {
+  id                String      @id @default(uuid()) @db.Uuid
+  pharmacyId        String      @map("pharmacy_id") @db.Uuid
+  drugId            String      @map("drug_id") @db.Uuid
+  storageLocationId String      @map("storage_location_id") @db.Uuid
+  refrigeratorId    String?     @map("refrigerator_id") @db.Uuid
+  batchNumber       String      @map("batch_number")
+  manufacturedDate  DateTime?   @map("manufactured_date") @db.Date
+  expiryDate        DateTime    @map("expiry_date") @db.Date
+  quantityOnHand    Int         @default(0) @map("quantity_on_hand")
+  quantityReserved  Int         @default(0) @map("quantity_reserved")
+  status            BatchStatus @default(AVAILABLE)
+  createdAt         DateTime    @default(now()) @map("created_at")
+  updatedAt         DateTime    @updatedAt @map("updated_at")
+
+  pharmacy        Pharmacy        @relation(fields: [pharmacyId], references: [id], onDelete: Restrict)
+  drug            Drug            @relation(fields: [drugId], references: [id], onDelete: Restrict)
+  storageLocation StorageLocation @relation(fields: [storageLocationId], references: [id], onDelete: Restrict)
+  refrigerator    Refrigerator?   @relation(fields: [refrigeratorId], references: [id], onDelete: Restrict)
+  ledgerEntries   StockLedger[]
+  reservations    Reservation[]
+
+  @@unique([pharmacyId, drugId, batchNumber])
+  @@index([pharmacyId, drugId, status, expiryDate])
+  @@index([drugId, expiryDate])
+  @@index([refrigeratorId, status])
+  @@index([status, expiryDate])
+  @@map("batches")
+}
+
+model StockLedger {
+  id                   String             @id @default(uuid()) @db.Uuid
+  batchId              String             @map("batch_id") @db.Uuid
+  pharmacyId           String             @map("pharmacy_id") @db.Uuid
+  movementType         LedgerMovementType @map("movement_type")
+  quantity             Int
+  onHandDelta          Int                @map("on_hand_delta")
+  reservedDelta        Int                @map("reserved_delta")
+  balanceOnHandAfter   Int                @map("balance_on_hand_after")
+  balanceReservedAfter Int                @map("balance_reserved_after")
+  performedByUserId    String?            @map("performed_by_user_id") @db.Uuid
+  prescriptionId       String?            @map("prescription_id") @db.Uuid
+  reservationId        String?            @map("reservation_id") @db.Uuid
+  excursionEventId     String?            @map("excursion_event_id")
+  reason               String
+  createdAt            DateTime           @default(now()) @map("created_at")
+
+  batch           Batch         @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  pharmacy        Pharmacy      @relation(fields: [pharmacyId], references: [id], onDelete: Restrict)
+  performedByUser User?         @relation(fields: [performedByUserId], references: [id], onDelete: SetNull)
+  prescription    Prescription? @relation(fields: [prescriptionId], references: [id], onDelete: SetNull)
+  reservation     Reservation?  @relation(fields: [reservationId], references: [id], onDelete: SetNull)
+
+  @@index([batchId, createdAt])
+  @@index([pharmacyId, createdAt])
+  @@index([pharmacyId, movementType, createdAt])
+  @@index([prescriptionId])
+  @@map("stock_ledger")
+}
+
+// ============================================================================
+// PRESCRIPTIONS, RESERVATIONS, & STATUS AUDIT
+// ============================================================================
+
+model Prescription {
+  id                     String             @id @default(uuid()) @db.Uuid
+  prescriptionNumber     String             @unique @map("prescription_number")
+  pharmacyId             String             @map("pharmacy_id") @db.Uuid
+  patientId              String             @map("patient_id") @db.Uuid
+  doctorId               String             @map("doctor_id") @db.Uuid
+  status                 PrescriptionStatus @default(SUBMITTED)
+  isCompounded           Boolean            @default(false) @map("is_compounded")
+  clinicalNotes          String?            @map("clinical_notes")
+  rejectionReason        String?            @map("rejection_reason")
+  safetyOverrideReason   String?            @map("safety_override_reason")
+  verifiedById           String?            @map("verified_by_id") @db.Uuid
+  controlledApprovedById String?            @map("controlled_approved_by_id") @db.Uuid
+  dispensedById          String?            @map("dispensed_by_id") @db.Uuid
+  submittedAt            DateTime           @default(now()) @map("submitted_at")
+  verifiedAt             DateTime?          @map("verified_at")
+  preparingAt            DateTime?          @map("preparing_at")
+  readyAt                DateTime?          @map("ready_at")
+  dispensedAt            DateTime?          @map("dispensed_at")
+  expiresAt              DateTime           @map("expires_at")
+  createdAt              DateTime           @default(now()) @map("created_at")
+  updatedAt              DateTime           @updatedAt @map("updated_at")
+
+  pharmacy             Pharmacy                    @relation(fields: [pharmacyId], references: [id], onDelete: Restrict)
+  patient              Patient                     @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  doctor               User                        @relation("DoctorPrescriptions", fields: [doctorId], references: [id], onDelete: Restrict)
+  verifiedBy           User?                       @relation("VerifierPrescriptions", fields: [verifiedById], references: [id], onDelete: SetNull)
+  controlledApprovedBy User?                       @relation("ControlledApproverPrescriptions", fields: [controlledApprovedById], references: [id], onDelete: SetNull)
+  dispensedBy          User?                       @relation("DispenserPrescriptions", fields: [dispensedById], references: [id], onDelete: SetNull)
+  items                PrescriptionItem[]
+  statusHistory        PrescriptionStatusHistory[]
+  stockLedgers         StockLedger[]
+  pickupBookings       PickupBooking[]
+
+  @@index([pharmacyId, status, submittedAt])
+  @@index([pharmacyId, status, dispensedAt])
+  @@index([patientId, submittedAt])
+  @@index([doctorId, submittedAt])
+  @@index([status, expiresAt])
+  @@map("prescriptions")
+}
+
+model PrescriptionItem {
+  id             String   @id @default(uuid()) @db.Uuid
+  prescriptionId String   @map("prescription_id") @db.Uuid
+  drugId         String   @map("drug_id") @db.Uuid
+  dose           String
+  frequency      String
+  quantity       Int
+  instructions   String
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  prescription Prescription  @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  drug         Drug          @relation(fields: [drugId], references: [id], onDelete: Restrict)
+  reservations Reservation[]
+
+  @@index([prescriptionId])
+  @@index([drugId])
+  @@map("prescription_items")
+}
+
+model Reservation {
+  id                 String            @id @default(uuid()) @db.Uuid
+  prescriptionItemId String            @map("prescription_item_id") @db.Uuid
+  batchId            String            @map("batch_id") @db.Uuid
+  quantity           Int
+  status             ReservationStatus @default(ACTIVE)
+  expiresAt          DateTime?         @map("expires_at")
+  releasedReason     String?           @map("released_reason")
+  createdAt          DateTime          @default(now()) @map("created_at")
+  updatedAt          DateTime          @updatedAt @map("updated_at")
+
+  prescriptionItem PrescriptionItem @relation(fields: [prescriptionItemId], references: [id], onDelete: Restrict)
+  batch            Batch            @relation(fields: [batchId], references: [id], onDelete: Restrict)
+  stockLedgers     StockLedger[]
+
+  @@index([prescriptionItemId, status])
+  @@index([batchId, status])
+  @@index([status, expiresAt])
+  @@map("reservations")
+}
+
+model PrescriptionStatusHistory {
+  id              String              @id @default(uuid()) @db.Uuid
+  prescriptionId  String              @map("prescription_id") @db.Uuid
+  fromStatus      PrescriptionStatus? @map("from_status")
+  toStatus        PrescriptionStatus  @map("to_status")
+  changedByUserId String?             @map("changed_by_user_id") @db.Uuid
+  reason          String?
+  changedAt       DateTime            @default(now()) @map("changed_at")
+
+  prescription  Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Cascade)
+  changedByUser User?        @relation(fields: [changedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([prescriptionId, changedAt])
+  @@map("prescription_status_history")
+}
+
+// ============================================================================
+// PICKUP COUNTERS, SLOTS, BOOKINGS, & NOTIFICATIONS
+// ============================================================================
+
+model PickupCounter {
+  id         String   @id @default(uuid()) @db.Uuid
+  pharmacyId String   @map("pharmacy_id") @db.Uuid
+  code       String   @unique
+  name       String
+  isActive   Boolean  @default(true) @map("is_active")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @updatedAt @map("updated_at")
+
+  pharmacy Pharmacy     @relation(fields: [pharmacyId], references: [id], onDelete: Restrict)
+  slots    PickupSlot[]
+
+  @@index([pharmacyId])
+  @@map("pickup_counters")
+}
+
+model PickupSlot {
+  id        String   @id @default(uuid()) @db.Uuid
+  counterId String   @map("counter_id") @db.Uuid
+  slotDate  DateTime @map("slot_date") @db.Date
+  startTime DateTime @map("start_time")
+  endTime   DateTime @map("end_time")
+  capacity  Int
+  booked    Int      @default(0)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  counter  PickupCounter   @relation(fields: [counterId], references: [id], onDelete: Restrict)
+  bookings PickupBooking[]
+
+  @@unique([counterId, startTime])
+  @@index([slotDate, counterId])
+  @@map("pickup_slots")
+}
+
+model PickupBooking {
+  id             String              @id @default(uuid()) @db.Uuid
+  prescriptionId String              @map("prescription_id") @db.Uuid
+  slotId         String              @map("slot_id") @db.Uuid
+  patientId      String              @map("patient_id") @db.Uuid
+  bookingCode    String              @unique @map("booking_code")
+  status         PickupBookingStatus @default(CONFIRMED)
+  isAtRisk       Boolean             @default(false) @map("is_at_risk")
+  atRiskReason   String?             @map("at_risk_reason")
+  checkedInAt    DateTime?           @map("checked_in_at")
+  completedAt    DateTime?           @map("completed_at")
+  cancelledAt    DateTime?           @map("cancelled_at")
+  cancelReason   String?             @map("cancel_reason")
+  createdAt      DateTime            @default(now()) @map("created_at")
+  updatedAt      DateTime            @updatedAt @map("updated_at")
+
+  prescription Prescription @relation(fields: [prescriptionId], references: [id], onDelete: Restrict)
+  slot         PickupSlot   @relation(fields: [slotId], references: [id], onDelete: Restrict)
+  patient      Patient      @relation(fields: [patientId], references: [id], onDelete: Restrict)
+
+  @@index([slotId, status])
+  @@index([patientId, createdAt])
+  @@index([prescriptionId, status])
+  @@map("pickup_bookings")
+}
+
+model Notification {
+  id                String           @id @default(uuid()) @db.Uuid
+  userId            String?          @map("user_id") @db.Uuid
+  pharmacyId        String?          @map("pharmacy_id") @db.Uuid
+  targetRole        UserRole?        @map("target_role")
+  type              NotificationType
+  title             String
+  message           String
+  relatedEntityType String?          @map("related_entity_type")
+  relatedEntityId   String?          @map("related_entity_id")
+  isRead            Boolean          @default(false) @map("is_read")
+  readAt            DateTime?        @map("read_at")
+  createdAt         DateTime         @default(now()) @map("created_at")
+
+  user     User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pharmacy Pharmacy? @relation(fields: [pharmacyId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+  @@index([pharmacyId, isRead, createdAt])
+  @@map("notifications")
+}
