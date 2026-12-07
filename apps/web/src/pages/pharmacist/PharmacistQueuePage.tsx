@@ -7,6 +7,7 @@ import type { PrescriptionDetail, PrescriptionStatus } from '../../api/types';
 import { AppShell } from '../../components/layout/AppShell';
 import { EmptyState, ErrorAlert, LoadingState } from '../../components/ui/StateFeedback';
 import { Badge, PrescriptionStatusBadge } from '../../components/ui/StatusBadge';
+import { plural } from '../../lib/labels';
 
 const ACTIVE_COLUMNS: Array<{ status: PrescriptionStatus; title: string; subtitle: string }> = [
   { status: 'SUBMITTED', title: 'Submitted', subtitle: 'Awaiting safety verification' },
@@ -45,7 +46,7 @@ function QueueCard({ rx }: { rx: PrescriptionDetail }) {
       ) : null}
 
       <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-        {rx.items.length} {rx.items.length === 1 ? 'item' : 'items'} ·{' '}
+        {plural(rx.items.length, 'item')}.{' '}
         {rx.items.map((i) => i.drugName || 'Drug').join(', ')}
       </p>
 
@@ -78,8 +79,8 @@ export function PharmacistQueuePage() {
 
   return (
     <AppShell
-      title="Pharmacy Prescription Queue"
-      subtitle="Scoped to your assigned pharmacy depot · auto-refreshes every 15s"
+      title="Prescription queue"
+      subtitle="Prescriptions waiting in your depot, most urgent first"
     >
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -104,7 +105,7 @@ export function PharmacistQueuePage() {
                   : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               }`}
             >
-              Completed & closed ({historyItems.length})
+              Completed and closed ({historyItems.length})
             </button>
           </div>
         </div>
@@ -128,7 +129,7 @@ export function PharmacistQueuePage() {
                     </h2>
                   </div>
                   <span className="text-xs text-rose-800 dark:text-rose-300">
-                    Cold-chain quarantine or stock interruption detected — review and re-verify
+                    Cold-chain quarantine or stock interruption detected. Review and re-verify.
                   </span>
                 </div>
                 <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -214,7 +215,7 @@ export function PharmacistQueuePage() {
                                 ) : null}
                               </span>
                             ) : (
-                              '—'
+                              'Not available'
                             )}
                           </td>
                           <td className="px-4 py-3 text-right">

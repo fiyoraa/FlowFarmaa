@@ -195,8 +195,8 @@ export function AdminDrugsPage() {
 
   return (
     <AppShell
-      title="Drug Formulary Management"
-      subtitle="Manage outpatient medications, controlled caps, cold-chain flags, and reorder thresholds"
+      title="Drug formulary"
+      subtitle="Medications, controlled caps, cold-chain flags, and reorder levels for your depot"
     >
       <div className="space-y-5">
         <SuccessBanner message={bannerMessage} onDismiss={() => setBannerMessage(null)} />
@@ -287,7 +287,7 @@ export function AdminDrugsPage() {
                           {drug.genericName}
                         </p>
                         <p className="text-xs text-slate-500">
-                          {drug.form} · {drug.strength} ({drug.unit}) · {drug.drugClass}
+                          {drug.form}, {drug.strength} ({drug.unit}), {drug.drugClass}
                         </p>
                       </td>
                       <td className="px-4 py-3">
@@ -478,7 +478,7 @@ export function AdminDrugsPage() {
                   setFormState((s) => ({ ...s, requiresColdChain: e.target.checked }))
                 }
               />
-              Requires cold-chain refrigeration (2–8 °C)
+              Requires cold-chain refrigeration, 2 to 8 °C
             </label>
             <label className="flex items-center gap-2 text-sm">
               <input

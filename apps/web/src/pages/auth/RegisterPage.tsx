@@ -69,7 +69,7 @@ export function RegisterPage() {
               <Pill className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-base font-bold text-slate-900 dark:text-white">FlowFarmaa</h1>
+              <span className="block text-emphasis text-primary">FlowFarmaa</span>
               <p className="text-xs text-slate-600 dark:text-slate-400">
                 Patient Portal Registration
               </p>
@@ -94,9 +94,9 @@ export function RegisterPage() {
             Back to sign in
           </Link>
 
-          <h2 className="mt-4 text-xl font-semibold text-slate-900 dark:text-white">
-            Create patient portal account
-          </h2>
+          <h1 className="mt-4 text-page-title text-primary">
+            Register
+          </h1>
           <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
             Verify your hospital Medical Record Number and date of birth to view prescriptions and
             book pharmacy pickup slots.
@@ -217,7 +217,7 @@ export function RegisterPage() {
               disabled={submitting}
               className="w-full rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
             >
-              {submitting ? 'Creating account...' : 'Register & sign in'}
+              {submitting ? 'Creating account...' : 'Register and sign in'}
             </button>
           </form>
         </section>

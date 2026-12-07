@@ -45,8 +45,8 @@ export function AdminLedgerPage() {
 
   return (
     <AppShell
-      title="Append-Only Stock Ledger"
-      subtitle="Immutable audit trail proving batch quantity_on_hand and quantity_reserved balances"
+      title="Stock ledger"
+      subtitle="Every stock change, in order, with who made it and why"
     >
       <div className="space-y-5">
         <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-4 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
@@ -144,7 +144,7 @@ export function AdminLedgerPage() {
                   <tr>
                     <th className="px-4 py-3 font-medium">Timestamp</th>
                     <th className="px-4 py-3 font-medium">Type</th>
-                    <th className="px-4 py-3 font-medium">Drug & batch</th>
+                    <th className="px-4 py-3 font-medium">Drug and batch</th>
                     <th className="px-4 py-3 font-medium">On-hand Δ</th>
                     <th className="px-4 py-3 font-medium">Reserved Δ</th>
                     <th className="px-4 py-3 font-medium">Balance after</th>
@@ -173,7 +173,7 @@ export function AdminLedgerPage() {
                         {entry.reservedDelta > 0 ? `+${entry.reservedDelta}` : entry.reservedDelta}
                       </td>
                       <td className="px-4 py-3 font-mono text-xs tabular-nums">
-                        OH {entry.balanceOnHandAfter} · Res {entry.balanceReservedAfter}
+                        {entry.balanceOnHandAfter} on hand, {entry.balanceReservedAfter} reserved
                       </td>
                       <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">
                         <p>{entry.reason}</p>

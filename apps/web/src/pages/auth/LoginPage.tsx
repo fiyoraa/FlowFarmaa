@@ -69,12 +69,10 @@ export function LoginPage() {
               <Pill className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-                FlowFarmaa
-              </h1>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
-                Hospital Outpatient Pharmacy & Cold-Chain Portal
-              </p>
+              <span className="block text-section-title text-primary">FlowFarmaa</span>
+              <span className="block text-caption text-secondary">
+                Hospital outpatient pharmacy and cold chain
+              </span>
             </div>
           </div>
 
@@ -106,7 +104,7 @@ export function LoginPage() {
         <div className="grid gap-6 lg:grid-cols-12">
           {/* Sign in form */}
           <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-5 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Sign in</h2>
+            <h1 className="text-page-title text-primary">Sign in</h1>
             <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
               Access your doctor, pharmacist, patient, or pharmacy admin workspace.
             </p>

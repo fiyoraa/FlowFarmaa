@@ -156,8 +156,8 @@ export function AdminColdChainPage() {
 
   return (
     <AppShell
-      title="Cold-Chain Monitoring & Excursions"
-      subtitle="Live MongoDB temperature feeds and PostgreSQL quarantine resolution · polls every 15s"
+      title="Cold chain"
+      subtitle="Refrigerator temperatures, open excursions, and quarantine resolution for your depot"
     >
       <div className="space-y-6">
         <SuccessBanner message={bannerMessage} onDismiss={() => setBannerMessage(null)} />
@@ -261,7 +261,7 @@ export function AdminColdChainPage() {
                               : 'text-teal-700 dark:text-teal-300'
                           }`}
                         >
-                          {latest ? `${latest.temperatureCelsius.toFixed(1)}°C` : '—'}
+                          {latest ? `${latest.temperatureCelsius.toFixed(1)}°C` : 'Not available'}
                         </p>
                         <p className="text-[11px] text-slate-500 dark:text-slate-400">
                           {latest
@@ -275,7 +275,7 @@ export function AdminColdChainPage() {
                       <span>
                         Safe range:{' '}
                         <strong className="font-mono">
-                          {fridge.minTempCelsius}–{fridge.maxTempCelsius} °C
+                          {fridge.minTempCelsius} to {fridge.maxTempCelsius} °C
                         </strong>
                       </span>
                       <span>
@@ -387,10 +387,10 @@ export function AdminColdChainPage() {
                           />
                         </div>
                         <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-                          Started {new Date(exc.startedAt).toLocaleString()} · Detected{' '}
+                          Started {new Date(exc.startedAt).toLocaleString()}. Detected{' '}
                           {new Date(exc.detectedAt).toLocaleString()}
                           {exc.resolvedAt
-                            ? ` · Resolved ${new Date(exc.resolvedAt).toLocaleString()}`
+                            ? `. Resolved ${new Date(exc.resolvedAt).toLocaleString()}`
                             : ''}
                         </p>
                       </div>
@@ -400,7 +400,7 @@ export function AdminColdChainPage() {
                           Peak {exc.peakTemperatureCelsius}°C / Min {exc.minTemperatureCelsius}°C
                         </p>
                         <p className="text-slate-500">
-                          Safe {exc.thresholdMinCelsius}–{exc.thresholdMaxCelsius}°C
+                          Safe {exc.thresholdMinCelsius} to {exc.thresholdMaxCelsius}°C
                         </p>
                       </div>
                     </div>
@@ -472,7 +472,7 @@ export function AdminColdChainPage() {
                                       }
                                     />
                                     <span className="text-slate-600 dark:text-slate-400">
-                                      — {existingResolution.reason}
+                                      Reason: {existingResolution.reason}
                                     </span>
                                   </div>
                                   <span className="font-mono text-[11px] text-slate-500">
@@ -505,7 +505,7 @@ export function AdminColdChainPage() {
                                   className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium dark:border-[#243636] dark:bg-[#0D1414]"
                                 >
                                   <option value="RELEASE">Release back to stock</option>
-                                  <option value="DISCARD">Discard & write off</option>
+                                  <option value="DISCARD">Discard and write off</option>
                                 </select>
 
                                 <input

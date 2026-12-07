@@ -188,8 +188,8 @@ export function AdminBatchesPage() {
 
   return (
     <AppShell
-      title="Inventory & Batch Tracking"
-      subtitle="Manage lot expiry dates, refrigerator placement, receiving, stock opname, and discards"
+      title="Inventory"
+      subtitle="Batches, expiry dates, storage, stock counts, and discards for your depot"
     >
       <div className="space-y-5">
         <SuccessBanner message={bannerMessage} onDismiss={() => setBannerMessage(null)} />
@@ -414,7 +414,7 @@ export function AdminBatchesPage() {
               <option value="">Select location...</option>
               {filteredLocations.map((loc) => (
                 <option key={loc.id} value={loc.id}>
-                  {loc.code} — {loc.name} ({loc.locationType})
+                  {loc.code}, {loc.name} ({loc.locationType})
                 </option>
               ))}
             </select>
@@ -499,7 +499,7 @@ export function AdminBatchesPage() {
         open={Boolean(stockModal)}
         title={
           stockModal
-            ? `${stockModal.type === 'receive' ? 'Receive stock' : stockModal.type === 'adjust' ? 'Stock opname adjustment' : 'Discard remaining stock'} — ${stockModal.batch.batchNumber}`
+            ? `${stockModal.type === 'receive' ? 'Receive stock' : stockModal.type === 'adjust' ? 'Stock opname adjustment' : 'Discard remaining stock'}: ${stockModal.batch.batchNumber}`
             : ''
         }
         description="Every stock mutation appends an immutable entry to stock_ledger."

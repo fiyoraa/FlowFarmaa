@@ -5,7 +5,6 @@ import {
   CalendarClock,
   ClipboardList,
   FilePlus2,
-  FlaskConical,
   History,
   LayoutDashboard,
   LogOut,
@@ -22,11 +21,13 @@ import {
 import { useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { isSandboxMode } from '../../api/client';
-import { resetSandboxState, triggerSandboxFridgeExcursion } from '../../api/demo-sandbox';
+import { resetSandboxState } from '../../api/demo-sandbox';
 import { notificationsApi } from '../../api/endpoints';
 import type { UserRole } from '../../api/types';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
+import { USER_ROLE } from '../../lib/labels';
+import { DemoBar, PageHeader } from '../ui/PageHeader';
 
 interface NavItem {
   to: string;
@@ -40,31 +41,15 @@ interface NavGroup {
   items: NavItem[];
 }
 
-const ROLE_LABELS: Record<UserRole, string> = {
-  DOCTOR: 'Doctor',
-  PHARMACIST: 'Pharmacist',
-  PHARMACY_ADMIN: 'Pharmacy Admin',
-  PATIENT: 'Patient',
-};
-
 function getNavGroupsForRole(role: UserRole): NavGroup[] {
   switch (role) {
     case 'DOCTOR':
       return [
         {
-          heading: 'Clinical Prescribing',
+          heading: 'Prescribing',
           items: [
-            {
-              to: '/doctor',
-              label: 'My Prescriptions',
-              icon: <ClipboardList className="h-4 w-4" />,
-              end: true,
-            },
-            {
-              to: '/doctor/new',
-              label: 'New Prescription',
-              icon: <FilePlus2 className="h-4 w-4" />,
-            },
+            { to: '/doctor', label: 'My prescriptions', icon: <ClipboardList className="h-4 w-4" />, end: true },
+            { to: '/doctor/new', label: 'New prescription', icon: <FilePlus2 className="h-4 w-4" /> },
             { to: '/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
           ],
         },
@@ -73,19 +58,10 @@ function getNavGroupsForRole(role: UserRole): NavGroup[] {
     case 'PHARMACIST':
       return [
         {
-          heading: 'Dispensary Desk',
+          heading: 'Dispensary',
           items: [
-            {
-              to: '/pharmacist',
-              label: 'Prescription Queue',
-              icon: <ClipboardList className="h-4 w-4" />,
-              end: true,
-            },
-            {
-              to: '/pharmacist/pickups',
-              label: 'Counter Pickups',
-              icon: <UserCheck className="h-4 w-4" />,
-            },
+            { to: '/pharmacist', label: 'Prescription queue', icon: <ClipboardList className="h-4 w-4" />, end: true },
+            { to: '/pharmacist/pickups', label: 'Counter pickups', icon: <UserCheck className="h-4 w-4" /> },
             { to: '/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
           ],
         },
@@ -94,14 +70,9 @@ function getNavGroupsForRole(role: UserRole): NavGroup[] {
     case 'PATIENT':
       return [
         {
-          heading: 'Patient Portal',
+          heading: 'My care',
           items: [
-            {
-              to: '/patient',
-              label: 'My Prescriptions',
-              icon: <ClipboardList className="h-4 w-4" />,
-              end: true,
-            },
+            { to: '/patient', label: 'My prescriptions', icon: <ClipboardList className="h-4 w-4" />, end: true },
             { to: '/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
           ],
         },
@@ -110,46 +81,21 @@ function getNavGroupsForRole(role: UserRole): NavGroup[] {
     case 'PHARMACY_ADMIN':
       return [
         {
-          heading: 'Admin Operations',
+          heading: 'Operations',
           items: [
-            {
-              to: '/admin/dashboard',
-              label: 'Analytics Dashboard',
-              icon: <LayoutDashboard className="h-4 w-4" />,
-            },
-            {
-              to: '/admin/cold-chain',
-              label: 'Cold Chain & Excursions',
-              icon: <ThermometerSnowflake className="h-4 w-4" />,
-            },
-            { to: '/admin/drugs', label: 'Drug Formulary', icon: <Pill className="h-4 w-4" /> },
-            {
-              to: '/admin/batches',
-              label: 'Inventory & Batches',
-              icon: <Boxes className="h-4 w-4" />,
-            },
-            { to: '/admin/ledger', label: 'Stock Ledger', icon: <History className="h-4 w-4" /> },
-            {
-              to: '/admin/pickup',
-              label: 'Counters & Slots',
-              icon: <CalendarClock className="h-4 w-4" />,
-            },
+            { to: '/admin/dashboard', label: 'Analytics', icon: <LayoutDashboard className="h-4 w-4" /> },
+            { to: '/admin/cold-chain', label: 'Cold chain', icon: <ThermometerSnowflake className="h-4 w-4" /> },
+            { to: '/admin/drugs', label: 'Drug formulary', icon: <Pill className="h-4 w-4" /> },
+            { to: '/admin/batches', label: 'Inventory', icon: <Boxes className="h-4 w-4" /> },
+            { to: '/admin/ledger', label: 'Stock ledger', icon: <History className="h-4 w-4" /> },
+            { to: '/admin/pickup', label: 'Counters and slots', icon: <CalendarClock className="h-4 w-4" /> },
           ],
         },
         {
-          heading: 'Dispensary Queue',
+          heading: 'Dispensary',
           items: [
-            {
-              to: '/pharmacist',
-              label: 'Prescription Queue',
-              icon: <ShieldCheck className="h-4 w-4" />,
-              end: true,
-            },
-            {
-              to: '/pharmacist/pickups',
-              label: 'Counter Pickups',
-              icon: <UserCheck className="h-4 w-4" />,
-            },
+            { to: '/pharmacist', label: 'Prescription queue', icon: <ShieldCheck className="h-4 w-4" />, end: true },
+            { to: '/pharmacist/pickups', label: 'Counter pickups', icon: <UserCheck className="h-4 w-4" /> },
             { to: '/notifications', label: 'Notifications', icon: <Bell className="h-4 w-4" /> },
           ],
         },
@@ -160,10 +106,14 @@ function getNavGroupsForRole(role: UserRole): NavGroup[] {
 export function AppShell({
   title,
   subtitle,
+  updatedAt,
+  actions,
   children,
 }: {
   title: string;
   subtitle?: string;
+  updatedAt?: string;
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const { user, logout } = useAuth();
@@ -171,7 +121,6 @@ export function AppShell({
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const sandboxActive = isSandboxMode();
 
   const notificationsQuery = useQuery({
     queryKey: ['notifications', 'unread-badge', user?.id],
@@ -189,32 +138,26 @@ export function AppShell({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-white px-4 py-5 dark:bg-[#131D1D]">
+    <div className="flex h-full flex-col justify-between bg-surface-panel px-4 py-5">
       <div>
         <Link
           to="/"
           onClick={() => setMobileMenuOpen(false)}
           className="flex items-center gap-2.5 px-2 pb-5"
         >
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950">
-            <Pill className="h-5 w-5" />
-          </div>
-          <div>
-            <span className="block text-base font-bold tracking-tight text-slate-900 dark:text-white">
-              FlowFarmaa
-            </span>
-            <span className="block text-xs text-slate-500 dark:text-slate-400">
-              Outpatient Pharmacy
-            </span>
-          </div>
+          <span className="flex h-9 w-9 items-center justify-center rounded-control bg-accent text-accent-contrast">
+            <Pill aria-hidden="true" className="h-5 w-5" />
+          </span>
+          <span>
+            <span className="block text-emphasis text-primary">FlowFarmaa</span>
+            <span className="block text-caption text-tertiary">Outpatient pharmacy</span>
+          </span>
         </Link>
 
         <nav aria-label="Main navigation" className="space-y-6">
           {navGroups.map((group) => (
             <div key={group.heading}>
-              <p className="px-2.5 pb-2 text-xs font-semibold text-slate-500 dark:text-slate-400">
-                {group.heading}
-              </p>
+              <p className="px-2.5 pb-2 text-caption text-tertiary">{group.heading}</p>
               <ul className="space-y-1">
                 {group.items.map((item) => (
                   <li key={item.to}>
@@ -223,11 +166,12 @@ export function AppShell({
                       end={item.end}
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
-                        `flex items-center justify-between rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${
+                        [
+                          'flex min-h-[36px] items-center justify-between rounded-control px-2.5 py-2 text-body transition-colors duration-150 ease-out',
                           isActive
-                            ? 'bg-teal-50 text-teal-800 dark:bg-teal-950/70 dark:text-teal-300'
-                            : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-[#1A2828] dark:hover:text-white'
-                        }`
+                            ? 'bg-accent-subtle font-medium text-accent'
+                            : 'text-secondary hover:bg-surface-subtle hover:text-primary',
+                        ].join(' ')
                       }
                     >
                       <span className="flex items-center gap-2.5">
@@ -235,7 +179,7 @@ export function AppShell({
                         <span>{item.label}</span>
                       </span>
                       {item.to === '/notifications' && unreadCount > 0 ? (
-                        <span className="rounded-full bg-rose-600 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                        <span className="min-w-[16px] rounded-full bg-danger px-1.5 text-center text-caption font-semibold tabular-nums text-danger-contrast">
                           {unreadCount}
                         </span>
                       ) : null}
@@ -248,48 +192,51 @@ export function AppShell({
         </nav>
       </div>
 
-      <div className="space-y-3 border-t border-slate-200 pt-4 dark:border-[#1E2E2E]">
+      <div className="space-y-3 border-t border-border pt-4">
         {user ? (
-          <div className="rounded-lg bg-slate-50 px-3 py-2.5 dark:bg-[#0D1414]">
-            <p className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-              {user.fullName}
-            </p>
-            <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-              {ROLE_LABELS[user.role]}
-              {user.medicalRecordNumber ? ` · ${user.medicalRecordNumber}` : ''}
+          <div className="rounded-control bg-surface-subtle px-3 py-2.5">
+            <p className="truncate text-emphasis text-primary">{user.fullName}</p>
+            <p className="mt-0.5 truncate text-caption text-secondary">
+              {USER_ROLE[user.role]}
+              {user.medicalRecordNumber ? `, ${user.medicalRecordNumber}` : ''}
             </p>
           </div>
         ) : null}
-        <p className="px-1 text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
-          Educational portfolio system with fictional data only. Not for real clinical decisions.
+        <p className="px-1 text-caption text-tertiary">
+          Educational portfolio system. All data is fictional and is not for clinical decisions.
         </p>
       </div>
     </div>
   );
 
   return (
-    <div className="flex min-h-screen bg-[#F6F8F7] text-slate-900 dark:bg-[#0D1414] dark:text-slate-100">
-      {/* Desktop sidebar */}
-      <aside className="hidden w-64 shrink-0 border-r border-slate-200 lg:block dark:border-[#1E2E2E]">
+    <div className="flex min-h-screen bg-surface-page text-body text-primary">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-contrast"
+      >
+        Skip to content
+      </a>
+
+      <aside className="hidden w-[232px] shrink-0 border-r border-border lg:block">
         <div className="sticky top-0 h-screen overflow-y-auto">{sidebarContent}</div>
       </aside>
 
-      {/* Mobile slide-over drawer */}
       {mobileMenuOpen ? (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-slate-900/50"
+            className="fixed inset-0 bg-black/40"
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] border-r border-slate-200 bg-white dark:border-[#1E2E2E] dark:bg-[#131D1D]">
+          <aside className="relative z-10 w-72 max-w-[85vw] border-r border-border bg-surface-panel">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Close navigation menu"
-              className="absolute right-3 top-4 rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+              className="absolute right-3 top-4 rounded-control p-1.5 text-secondary hover:bg-surface-subtle"
             >
-              <X className="h-5 w-5" />
+              <X aria-hidden="true" className="h-5 w-5" />
             </button>
             {sidebarContent}
           </aside>
@@ -297,36 +244,29 @@ export function AppShell({
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur dark:border-[#1E2E2E] dark:bg-[#131D1D]/95">
-          <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <header className="sticky top-0 z-20 border-b border-border bg-surface-panel">
+          <div className="flex items-center justify-between gap-4 px-4 py-2 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(true)}
                 aria-label="Open navigation menu"
-                className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 lg:hidden dark:border-[#243636] dark:text-slate-300 dark:hover:bg-[#1A2828]"
+                className="rounded-control border border-border p-2 text-secondary hover:bg-surface-subtle lg:hidden"
               >
-                <Menu className="h-4 w-4" />
+                <Menu aria-hidden="true" className="h-4 w-4" />
               </button>
-              <div className="min-w-0">
-                <h1 className="truncate text-lg font-semibold text-slate-900 dark:text-white">
-                  {title}
-                </h1>
-                {subtitle ? (
-                  <p className="truncate text-xs text-slate-600 dark:text-slate-400">{subtitle}</p>
-                ) : null}
-              </div>
+              <span className="truncate text-emphasis text-primary">FlowFarmaa</span>
             </div>
 
             <div className="flex items-center gap-2">
               <Link
                 to="/notifications"
-                aria-label={`Notifications (${unreadCount} unread)`}
-                className="relative rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-100 dark:border-[#243636] dark:text-slate-300 dark:hover:bg-[#1A2828]"
+                aria-label={`Notifications, ${unreadCount} unread`}
+                className="relative rounded-control border border-border p-2 text-secondary hover:bg-surface-subtle"
               >
-                <Bell className="h-4 w-4" />
+                <Bell aria-hidden="true" className="h-4 w-4" />
                 {unreadCount > 0 ? (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-bold text-white">
+                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-danger px-1 text-caption font-semibold tabular-nums text-danger-contrast">
                     {unreadCount}
                   </span>
                 ) : null}
@@ -335,58 +275,45 @@ export function AppShell({
               <button
                 type="button"
                 onClick={toggleTheme}
-                aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-                className="rounded-lg border border-slate-200 p-2 text-slate-700 hover:bg-slate-100 dark:border-[#243636] dark:text-slate-300 dark:hover:bg-[#1A2828]"
+                aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+                className="rounded-control border border-border p-2 text-secondary hover:bg-surface-subtle"
               >
-                {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                {isDark ? (
+                  <Sun aria-hidden="true" className="h-4 w-4" />
+                ) : (
+                  <Moon aria-hidden="true" className="h-4 w-4" />
+                )}
               </button>
 
-              <button
-                type="button"
-                onClick={() => void handleSignOut()}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-[#243636] dark:text-slate-200 dark:hover:bg-[#1A2828]"
-              >
-                <LogOut className="h-4 w-4" />
-                <span className="hidden sm:inline">Sign out</span>
-              </button>
-            </div>
-          </div>
-        </header>
-
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 sm:px-6">
-          {sandboxActive ? (
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-2.5 text-xs text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-200">
-              <div className="flex items-center gap-2">
-                <FlaskConical className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
-                <span>
-                  <strong>Static Portfolio Sandbox Mode:</strong> running client-side without a live
-                  backend (ideal for GitHub Pages preview).
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    triggerSandboxFridgeExcursion();
-                    void queryClient.invalidateQueries();
-                  }}
-                  className="rounded-md border border-rose-300 bg-white px-2.5 py-1 font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:bg-[#0D1414] dark:text-rose-300"
-                >
-                  Simulate Fridge A1 Excursion
-                </button>
+              {isSandboxMode() ? (
                 <button
                   type="button"
                   onClick={() => {
                     resetSandboxState();
                     void queryClient.invalidateQueries();
                   }}
-                  className="inline-flex items-center gap-1 rounded-md border border-sky-300 bg-white px-2.5 py-1 font-medium text-sky-800 hover:bg-sky-100 dark:border-sky-800 dark:bg-[#0D1414] dark:text-sky-200"
+                  className="inline-flex items-center gap-1 rounded-control border border-border px-2.5 py-1.5 text-caption text-secondary hover:bg-surface-subtle"
                 >
-                  <RotateCcw className="h-3 w-3" /> Reset Demo
+                  <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
+                  Reset demo
                 </button>
-              </div>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={() => void handleSignOut()}
+                className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-caption text-secondary hover:bg-surface-subtle"
+              >
+                <LogOut aria-hidden="true" className="h-4 w-4" />
+                <span className="hidden sm:inline">Sign out</span>
+              </button>
             </div>
-          ) : null}
+          </div>
+          <DemoBar />
+        </header>
+
+        <main id="main" className="flex-1 px-4 py-6 sm:px-6">
+          <PageHeader title={title} subtitle={subtitle} updatedAt={updatedAt} actions={actions} />
           {children}
         </main>
       </div>

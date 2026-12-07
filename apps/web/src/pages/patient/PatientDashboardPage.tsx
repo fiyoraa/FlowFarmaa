@@ -172,8 +172,8 @@ export function PatientDashboardPage() {
 
   return (
     <AppShell
-      title="My Prescriptions & Pickup Slots"
-      subtitle="Follow prescription preparation progress and schedule a counter pickup time"
+      title="My prescriptions"
+      subtitle="Where each prescription is, and when you can collect it"
     >
       <div className="space-y-6">
         <SuccessBanner message={bannerMessage} onDismiss={() => setBannerMessage(null)} />
@@ -244,7 +244,7 @@ export function PatientDashboardPage() {
                         {rx.isCompounded ? <Badge label="Compounded" variant="amber" /> : null}
                       </div>
                       <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        Submitted {new Date(rx.submittedAt).toLocaleString()} · Valid until{' '}
+                        Submitted {new Date(rx.submittedAt).toLocaleString()}. Valid until{' '}
                         {new Date(rx.expiresAt).toLocaleDateString()}
                       </p>
                     </div>
@@ -297,7 +297,7 @@ export function PatientDashboardPage() {
                             ) : null}
                           </p>
                           <p className="text-xs text-slate-600 dark:text-slate-400">
-                            {item.dose} · {item.frequency} · {item.instructions}
+                            {item.dose}, {item.frequency}. {item.instructions}
                           </p>
                         </div>
                         <span className="font-mono text-xs font-semibold text-slate-700 dark:text-slate-300">
@@ -323,8 +323,8 @@ export function PatientDashboardPage() {
                             ) : null}
                           </div>
                           <p className="text-xs text-slate-600 dark:text-slate-400">
-                            {latestBooking.counterCode} ({latestBooking.counterName}) ·{' '}
-                            {new Date(latestBooking.slotStartTime).toLocaleString()} –{' '}
+                            {latestBooking.counterCode} ({latestBooking.counterName}),{' '}
+                            {new Date(latestBooking.slotStartTime).toLocaleString()} to{' '}
                             {new Date(latestBooking.slotEndTime).toLocaleTimeString()}
                           </p>
                           {latestBooking.isAtRisk && latestBooking.atRiskReason ? (
@@ -409,15 +409,15 @@ export function PatientDashboardPage() {
                   >
                     <div>
                       <p className="font-semibold text-slate-900 dark:text-white">
-                        {slot.counterCode} — {slot.counterName}
+                        {slot.counterCode}, {slot.counterName}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                        {new Date(slot.startTime).toLocaleDateString()} ·{' '}
+                        {new Date(slot.startTime).toLocaleDateString()},{' '}
                         {new Date(slot.startTime).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit',
                         })}{' '}
-                        –{' '}
+                        {' to '}
                         {new Date(slot.endTime).toLocaleTimeString([], {
                           hour: '2-digit',
                           minute: '2-digit',

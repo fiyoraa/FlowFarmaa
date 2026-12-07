@@ -177,7 +177,7 @@ describe('Pharmacist Verification Safety, FEFO Preview & Controlled Dual Approva
     expect(screen.getByText(/LOT-SOON/i)).toBeInTheDocument();
     expect(screen.getByText(/LOT-LATE/i)).toBeInTheDocument();
 
-    const verifyBtn = screen.getByRole('button', { name: /Verify & reserve stock/i });
+    const verifyBtn = screen.getByRole('button', { name: /Verify and reserve stock/i });
     fireEvent.click(verifyBtn);
     expect(
       screen.getByText(/require a documented override reason before verifying/i),

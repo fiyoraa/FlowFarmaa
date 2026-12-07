@@ -57,6 +57,19 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Install headless Chrome for the layout probes
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
+
+      - name: Layout probes at 390 px and in both themes against the demo build
+        env:
+          VITE_DEMO_MODE: 'true'
+        run: |
+          npm run build --workspace=@flowfarmaa/web
+          npm run check:overflow --workspace=@flowfarmaa/web
+          npm run check:runtime --workspace=@flowfarmaa/web
+
       - name: Run database migration and seed against PostgreSQL and MongoDB
         env:
           DATABASE_URL: postgresql://flowfarmaa:flowfarmaa@localhost:5432/flowfarmaa?schema=public

@@ -129,8 +129,8 @@ export function AdminPickupPage() {
 
   return (
     <AppShell
-      title="Pickup Counters & Time Slots"
-      subtitle="Manage pharmacy dispensing counters and time-slot capacities to prevent patient queues"
+      title="Counters and slots"
+      subtitle="Pickup counters and the capacity of each time slot"
     >
       <div className="space-y-6">
         <SuccessBanner message={bannerMessage} onDismiss={() => setBannerMessage(null)} />
@@ -251,14 +251,14 @@ export function AdminPickupPage() {
                     <div className="flex items-start justify-between gap-2">
                       <div>
                         <p className="font-mono text-xs font-semibold text-slate-900 dark:text-white">
-                          {slot.counterCode} · {slot.slotDate.slice(0, 10)}
+                          {slot.counterCode}, {slot.slotDate.slice(0, 10)}
                         </p>
                         <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
                           {new Date(slot.startTime).toLocaleTimeString([], {
                             hour: '2-digit',
                             minute: '2-digit',
                           })}{' '}
-                          –{' '}
+                          {' to '}
                           {new Date(slot.endTime).toLocaleTimeString([], {
                             hour: '2-digit',
                             minute: '2-digit',
@@ -383,7 +383,7 @@ export function AdminPickupPage() {
             >
               {counters.map((c) => (
                 <option key={c.id} value={c.id}>
-                  {c.code} — {c.name}
+                  {c.code}, {c.name}
                 </option>
               ))}
             </select>

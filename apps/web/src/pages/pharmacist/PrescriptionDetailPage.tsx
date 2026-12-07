@@ -217,7 +217,7 @@ export function PrescriptionDetailPage() {
   return (
     <AppShell
       title={`Prescription ${rx.prescriptionNumber}`}
-      subtitle={`${rx.patientName || 'Outpatient'} ${rx.patientMrn ? `(${rx.patientMrn})` : ''}`}
+      subtitle={rx.patientName ? `${rx.patientName}${rx.patientMrn ? `, ${rx.patientMrn}` : ''}` : 'Outpatient prescription'}
     >
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -268,8 +268,8 @@ export function PrescriptionDetailPage() {
                 <>
                   Target {rx.serviceTime.targetMinutes} min
                   {rx.serviceTime.waitingMinutes !== null
-                    ? ` · Completed in ${rx.serviceTime.waitingMinutes} min`
-                    : ' · In progress'}
+                    ? `. Completed in ${rx.serviceTime.waitingMinutes} min`
+                    : '. In progress'}
                 </>
               ) : (
                 'Standard outpatient SLA'
@@ -284,7 +284,7 @@ export function PrescriptionDetailPage() {
             <div className="flex items-center gap-2">
               <ShieldCheck className="h-5 w-5 text-teal-600 dark:text-teal-400" />
               <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Safety verification & FEFO batch preview
+                Safety verification and FEFO batch preview
               </h2>
             </div>
 
@@ -299,8 +299,8 @@ export function PrescriptionDetailPage() {
                   <div className="rounded-xl border border-rose-300 bg-rose-50 p-4 dark:border-rose-900/60 dark:bg-rose-950/40">
                     <h3 className="flex items-center gap-2 text-sm font-semibold text-rose-900 dark:text-rose-200">
                       <ShieldAlert className="h-4 w-4 text-rose-600" />
-                      Allergy conflicts detected ({safety.allergyConflicts.length}) — override
-                      required
+                      Allergy conflicts detected ({safety.allergyConflicts.length}). Override
+                      required.
                     </h3>
                     <ul className="mt-2 space-y-1.5 text-sm text-rose-900 dark:text-rose-200">
                       {safety.allergyConflicts.map((c, idx) => (
@@ -376,7 +376,7 @@ export function PrescriptionDetailPage() {
                       Clinical override justification (required)
                     </label>
                     <p className="mt-0.5 text-xs text-rose-800 dark:text-rose-300">
-                      This justification is stored permanently in the MongoDB audit log.
+                      This justification is recorded in the audit log.
                     </p>
                     <textarea
                       id="override-reason"
@@ -407,7 +407,7 @@ export function PrescriptionDetailPage() {
         {/* Prescribed items + Per-item Stock & Batch Allocation */}
         <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-            Prescribed items & batch allocation
+            Prescribed items and batch allocation
           </h2>
 
           <div className="mt-4 space-y-4">
@@ -433,7 +433,7 @@ export function PrescriptionDetailPage() {
                         {item.isControlled ? <Badge label="Controlled" variant="amber" /> : null}
                       </div>
                       <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-                        {item.dose} · {item.frequency} · {item.instructions}
+                        {item.dose}, {item.frequency}. {item.instructions}
                       </p>
                     </div>
                     <span className="font-mono text-sm font-semibold text-slate-900 dark:text-white">
@@ -441,14 +441,14 @@ export function PrescriptionDetailPage() {
                     </span>
                   </div>
 
-                  {/* Pre-verification stock & FEFO preview */}
+                  {/* Pre-verification stock and FEFO preview */}
                   {needsVerification ? (
                     <div className="mt-3 rounded-lg bg-slate-50 p-3 dark:bg-[#0D1414]">
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <span className="font-medium text-slate-700 dark:text-slate-300">
                           Eligible stock (≥ 30d shelf life):{' '}
                           <span className="font-mono font-semibold">
-                            {stockCheck ? stockCheck.eligibleAvailableQuantity : '—'}
+                            {stockCheck ? stockCheck.eligibleAvailableQuantity : 'Not available'}
                           </span>
                         </span>
                         {stockCheck ? (
@@ -471,7 +471,7 @@ export function PrescriptionDetailPage() {
                                 key={alloc.batchId}
                                 className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs dark:border-[#243636] dark:bg-[#131D1D]"
                               >
-                                {alloc.batchNumber} · exp {alloc.expiryDate} → reserve{' '}
+                                {alloc.batchNumber}, expires {alloc.expiryDate}, reserve{' '}
                                 <strong>{alloc.takeQuantity}</strong>
                               </li>
                             ))}
@@ -581,7 +581,7 @@ export function PrescriptionDetailPage() {
               className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
             >
               <ShieldCheck className="h-4 w-4" />
-              {verifyMutation.isPending ? 'Verifying & reserving...' : 'Verify & reserve stock'}
+              {verifyMutation.isPending ? 'Verifying and reserving...' : 'Verify and reserve stock'}
             </button>
           ) : null}
 
@@ -638,7 +638,7 @@ export function PrescriptionDetailPage() {
                     <PrescriptionStatusBadge status={h.toStatus} />
                     {h.reason ? (
                       <span className="text-xs text-slate-600 dark:text-slate-400">
-                        — {h.reason}
+                        Reason: {h.reason}
                       </span>
                     ) : null}
                   </div>

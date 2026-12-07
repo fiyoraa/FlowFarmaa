@@ -171,13 +171,13 @@ describe('Phase 7 Admin Analytics Dashboard & Static GitHub Pages Sandbox', () =
     );
 
     await waitFor(() => {
-      expect(screen.getByText('22.5m / 29m')).toBeInTheDocument();
+      expect(screen.getByText('22.5 min / 29 min')).toBeInTheDocument();
     });
 
     expect(screen.getByText('30%')).toBeInTheDocument();
-    expect(screen.getByText('1 SKUs')).toBeInTheDocument();
+    expect(screen.getByText('1 drug')).toBeInTheDocument();
     expect(screen.getByText(/Adalimumab-F \(Biologic\) \(BIO-2026-A1\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Cold-chain timeline — FRIDGE-A1/i)).toBeInTheDocument();
+    expect(screen.getByText(/Temperature history for FRIDGE-A1/i)).toBeInTheDocument();
   });
 
   it('supports static GitHub Pages sandbox login, analytics aggregation, and FRIDGE-A1 excursion simulation', async () => {

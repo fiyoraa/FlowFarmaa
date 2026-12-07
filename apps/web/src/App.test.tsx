@@ -22,7 +22,8 @@ describe('App Auth & Demo Panel', () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.getByRole('heading', { name: 'FlowFarmaa' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
+    expect(screen.getByText('FlowFarmaa')).toBeInTheDocument();
     expect(screen.getByText(/Educational Portfolio Project Disclaimer/i)).toBeInTheDocument();
 
     const doctorPreset = screen.getByRole('button', { name: /Dr\. Andi Pratama/i });

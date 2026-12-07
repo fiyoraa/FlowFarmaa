@@ -171,8 +171,8 @@ export function CreatePrescriptionPage() {
 
   return (
     <AppShell
-      title="New E-Prescription"
-      subtitle="Select outpatient, review recorded allergies, and add prescribed medications"
+      title="New prescription"
+      subtitle="Choose the patient, check recorded allergies, then add medications"
     >
       <div className="space-y-6">
         <div>
@@ -199,7 +199,7 @@ export function CreatePrescriptionPage() {
           {/* Step 1: Pharmacy & Patient */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              1. Pharmacy depot & patient selection
+              1. Pharmacy depot and patient
             </h2>
 
             <div className="mt-4 grid gap-5 lg:grid-cols-2">
@@ -221,7 +221,7 @@ export function CreatePrescriptionPage() {
                   >
                     {(pharmaciesQuery.data ?? []).map((ph) => (
                       <option key={ph.id} value={ph.id}>
-                        {ph.name} ({ph.code}) — {ph.location}
+                        {ph.name} ({ph.code}), {ph.location}
                       </option>
                     ))}
                   </select>
@@ -235,7 +235,7 @@ export function CreatePrescriptionPage() {
                           {selectedPatient.fullName}
                         </p>
                         <p className="font-mono text-xs text-slate-600 dark:text-slate-400">
-                          {selectedPatient.medicalRecordNumber} · DOB{' '}
+                          {selectedPatient.medicalRecordNumber}, born{' '}
                           {selectedPatient.dateOfBirth.slice(0, 10)}
                         </p>
                       </div>
@@ -259,7 +259,7 @@ export function CreatePrescriptionPage() {
                             <li key={al.id} className="flex flex-wrap items-center gap-2">
                               <span className="font-semibold">{al.allergen}</span>
                               <SeverityBadge severity={al.severity} />
-                              {al.reactionNote ? <span>— {al.reactionNote}</span> : null}
+                              {al.reactionNote ? <span>Reaction: {al.reactionNote}</span> : null}
                             </li>
                           ))}
                         </ul>
@@ -392,7 +392,7 @@ export function CreatePrescriptionPage() {
                               {drug.genericName}
                             </p>
                             <p className="text-xs text-slate-600 dark:text-slate-400">
-                              {drug.form} · {drug.strength} ({drug.unit})
+                              {drug.form}, {drug.strength} ({drug.unit})
                             </p>
                             <div className="mt-1 flex flex-wrap gap-1">
                               {drug.isControlled ? (
@@ -444,7 +444,7 @@ export function CreatePrescriptionPage() {
                           </p>
                           {row.drug ? (
                             <p className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">
-                              {row.drug.genericName} — {row.drug.form} {row.drug.strength}
+                              {row.drug.genericName}, {row.drug.form} {row.drug.strength}
                             </p>
                           ) : (
                             <p className="mt-0.5 text-sm text-slate-500">
@@ -562,7 +562,7 @@ export function CreatePrescriptionPage() {
           {/* Step 3: Compounding & Notes */}
           <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              3. Preparation details & clinical notes
+              3. Preparation and clinical notes
             </h2>
 
             <div className="mt-4 space-y-4">

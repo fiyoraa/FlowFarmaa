@@ -1,3 +1,5 @@
+import { Check, CircleAlert, OctagonAlert, TriangleAlert } from 'lucide-react';
+import type { ReactNode } from 'react';
 import type {
   AllergySeverity,
   BatchStatus,
@@ -6,101 +8,146 @@ import type {
   PickupBookingStatus,
   PrescriptionStatus,
 } from '../../api/types';
+import {
+  ALLERGY_SEVERITY,
+  BATCH_STATUS,
+  INTERACTION_SEVERITY,
+  LEDGER_MOVEMENT,
+  PICKUP_BOOKING_STATUS,
+  PRESCRIPTION_STATUS,
+  type BadgeFamily,
+} from '../../lib/labels';
 
-type Variant = 'slate' | 'teal' | 'sky' | 'indigo' | 'amber' | 'rose' | 'emerald';
+/*
+ * Stage A: the four status families replace the seven-hue palette.
+ *
+ * The legacy exports at the bottom of this file keep the old call signatures so
+ * the screens that have not been rebuilt yet still compile and still pass their
+ * tests. Each one now reads its label and family from src/lib/labels.ts and maps
+ * the old colour names onto the four families. Stages B to D delete the legacy
+ * wrappers as each screen moves to StatusBadge.
+ */
 
-const VARIANT_CLASSES: Record<Variant, string> = {
-  slate:
-    'bg-slate-100 text-slate-700 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700',
-  teal: 'bg-teal-50 text-teal-800 border-teal-200 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-800',
-  sky: 'bg-sky-50 text-sky-800 border-sky-200 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-800',
-  indigo:
-    'bg-indigo-50 text-indigo-800 border-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-800',
-  amber:
-    'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800',
-  rose: 'bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/60 dark:text-rose-300 dark:border-rose-800',
-  emerald:
-    'bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800',
+const FAMILY_CLASSES: Record<BadgeFamily, string> = {
+  ok: 'bg-ok-subtle text-ok',
+  warn: 'bg-warn-subtle text-warn',
+  danger: 'bg-danger-subtle text-danger',
+  neutral: 'bg-surface-subtle text-secondary',
 };
 
-const PRESCRIPTION_LABELS: Record<PrescriptionStatus, { label: string; variant: Variant }> = {
-  SUBMITTED: { label: 'Submitted', variant: 'sky' },
-  VERIFIED: { label: 'Verified', variant: 'indigo' },
-  PREPARING: { label: 'Preparing', variant: 'amber' },
-  READY: { label: 'Ready for pickup', variant: 'teal' },
-  DISPENSED: { label: 'Dispensed', variant: 'emerald' },
-  NEEDS_ATTENTION: { label: 'Needs attention', variant: 'rose' },
-  REJECTED: { label: 'Rejected', variant: 'rose' },
-  CANCELLED: { label: 'Cancelled', variant: 'slate' },
-  EXPIRED: { label: 'Expired', variant: 'slate' },
+const FAMILY_ICONS: Record<BadgeFamily, ReactNode> = {
+  ok: <Check aria-hidden="true" className="h-3 w-3 shrink-0" />,
+  warn: <TriangleAlert aria-hidden="true" className="h-3 w-3 shrink-0" />,
+  danger: <OctagonAlert aria-hidden="true" className="h-3 w-3 shrink-0" />,
+  neutral: null,
 };
 
-const BATCH_LABELS: Record<BatchStatus, { label: string; variant: Variant }> = {
-  AVAILABLE: { label: 'Available', variant: 'emerald' },
-  QUARANTINED: { label: 'Quarantined', variant: 'rose' },
-  EXPIRED: { label: 'Expired', variant: 'amber' },
-  DEPLETED: { label: 'Depleted', variant: 'slate' },
-};
+export interface StatusBadgeProps {
+  family?: BadgeFamily;
+  /** The human label. Never a raw enum value. */
+  children: ReactNode;
+  /** Status is never colour alone, so the default includes a shape. */
+  showIcon?: boolean;
+  className?: string;
+}
 
-const BOOKING_LABELS: Record<PickupBookingStatus, { label: string; variant: Variant }> = {
-  CONFIRMED: { label: 'Confirmed', variant: 'teal' },
-  CHECKED_IN: { label: 'Checked in', variant: 'indigo' },
-  COMPLETED: { label: 'Completed', variant: 'emerald' },
-  CANCELLED: { label: 'Cancelled', variant: 'slate' },
-  NO_SHOW: { label: 'No show', variant: 'amber' },
-};
+/** Compact status pill: optional icon, label, subtle background, 24 px tall. */
+export function StatusBadge({
+  family = 'neutral',
+  children,
+  showIcon = true,
+  className = '',
+}: StatusBadgeProps) {
+  const icon = showIcon ? FAMILY_ICONS[family] : null;
 
-const SEVERITY_LABELS: Record<
-  AllergySeverity | InteractionSeverity,
-  { label: string; variant: Variant }
-> = {
-  MILD: { label: 'Mild', variant: 'slate' },
-  MINOR: { label: 'Minor', variant: 'slate' },
-  MODERATE: { label: 'Moderate', variant: 'amber' },
-  SEVERE: { label: 'Severe', variant: 'rose' },
-  MAJOR: { label: 'Major', variant: 'rose' },
-};
-
-const LEDGER_LABELS: Record<LedgerMovementType, { label: string; variant: Variant }> = {
-  RECEIVE: { label: 'Receive', variant: 'emerald' },
-  RESERVE: { label: 'Reserve', variant: 'indigo' },
-  RELEASE: { label: 'Release', variant: 'sky' },
-  DISPENSE: { label: 'Dispense', variant: 'teal' },
-  ADJUST: { label: 'Adjust', variant: 'amber' },
-  DISCARD: { label: 'Discard', variant: 'rose' },
-};
-
-export function Badge({ label, variant = 'slate' }: { label: string; variant?: Variant }) {
   return (
     <span
-      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${VARIANT_CLASSES[variant]}`}
+      className={[
+        'inline-flex h-6 items-center gap-1 rounded-control px-2.5 text-caption font-medium',
+        FAMILY_CLASSES[family],
+        className,
+      ].join(' ')}
     >
+      {icon}
+      {children}
+    </span>
+  );
+}
+
+export interface AttentionBadgeProps {
+  /** What the risk is: Allergy, Interaction, Controlled, Cold chain. */
+  label: string;
+  severity?: 'warn' | 'danger';
+}
+
+/** A risk badge on a queue row. Always carries its label, never an icon alone. */
+export function AttentionBadge({ label, severity = 'danger' }: AttentionBadgeProps) {
+  const Icon = severity === 'danger' ? CircleAlert : TriangleAlert;
+  return (
+    <span
+      className={[
+        'inline-flex h-6 items-center gap-1 rounded-control px-2 text-caption font-medium',
+        severity === 'danger' ? 'bg-danger-subtle text-danger' : 'bg-warn-subtle text-warn',
+      ].join(' ')}
+    >
+      <Icon aria-hidden="true" className="h-3 w-3 shrink-0" />
       {label}
     </span>
   );
 }
 
+/* -------------------------------------------------------------------------- */
+/* Legacy exports, kept only until stages B to D replace their call sites.     */
+/* -------------------------------------------------------------------------- */
+
+const LEGACY_VARIANT_TO_FAMILY: Record<string, BadgeFamily> = {
+  slate: 'neutral',
+  teal: 'ok',
+  emerald: 'ok',
+  amber: 'warn',
+  sky: 'neutral',
+  indigo: 'neutral',
+  rose: 'danger',
+};
+
+export type LegacyBadgeVariant = 'slate' | 'teal' | 'sky' | 'indigo' | 'amber' | 'rose' | 'emerald';
+
+/** @deprecated Use StatusBadge with a family from src/lib/labels.ts. */
+export function Badge({
+  label,
+  variant = 'slate',
+}: {
+  label: string;
+  variant?: LegacyBadgeVariant;
+}) {
+  return <StatusBadge family={LEGACY_VARIANT_TO_FAMILY[variant] ?? 'neutral'}>{label}</StatusBadge>;
+}
+
+/** @deprecated Stage headers replace this badge on the queue. */
 export function PrescriptionStatusBadge({ status }: { status: PrescriptionStatus }) {
-  const cfg = PRESCRIPTION_LABELS[status];
-  return <Badge label={cfg.label} variant={cfg.variant} />;
+  const { label, family } = PRESCRIPTION_STATUS[status];
+  return <StatusBadge family={family}>{label}</StatusBadge>;
 }
 
 export function BatchStatusBadge({ status }: { status: BatchStatus }) {
-  const cfg = BATCH_LABELS[status];
-  return <Badge label={cfg.label} variant={cfg.variant} />;
+  const { label, family } = BATCH_STATUS[status];
+  return <StatusBadge family={family}>{label}</StatusBadge>;
 }
 
 export function BookingStatusBadge({ status }: { status: PickupBookingStatus }) {
-  const cfg = BOOKING_LABELS[status];
-  return <Badge label={cfg.label} variant={cfg.variant} />;
+  const { label, family } = PICKUP_BOOKING_STATUS[status];
+  return <StatusBadge family={family}>{label}</StatusBadge>;
 }
 
 export function SeverityBadge({ severity }: { severity: AllergySeverity | InteractionSeverity }) {
-  const cfg = SEVERITY_LABELS[severity];
-  return <Badge label={cfg.label} variant={cfg.variant} />;
+  const entry =
+    severity === 'MILD' || severity === 'MODERATE' || severity === 'SEVERE'
+      ? ALLERGY_SEVERITY[severity]
+      : INTERACTION_SEVERITY[severity];
+  return <StatusBadge family={entry.family}>{entry.label}</StatusBadge>;
 }
 
 export function LedgerMovementBadge({ type }: { type: LedgerMovementType }) {
-  const cfg = LEDGER_LABELS[type];
-  return <Badge label={cfg.label} variant={cfg.variant} />;
+  const { label, family } = LEDGER_MOVEMENT[type];
+  return <StatusBadge family={family}>{label}</StatusBadge>;
 }

@@ -27,7 +27,7 @@ export const DEMO_ACCOUNT_PRESETS: DemoAccountPreset[] = [
     email: 'pharmacist1.depota@flowfarmaa.test',
     password: 'DemoPass123!',
     scope: 'Depot A (DEPOT-A)',
-    note: 'Verify, prepare, mark ready & dispense',
+    note: 'Verify, prepare, mark ready, and dispense',
   },
   {
     role: 'PHARMACIST',
@@ -45,7 +45,7 @@ export const DEMO_ACCOUNT_PRESETS: DemoAccountPreset[] = [
     email: 'patient.budi@flowfarmaa.test',
     password: 'DemoPass123!',
     scope: 'MRN-2026-0001',
-    note: 'Track status & book pickup slots',
+    note: 'Track status and book a pickup slot',
   },
   {
     role: 'PATIENT',

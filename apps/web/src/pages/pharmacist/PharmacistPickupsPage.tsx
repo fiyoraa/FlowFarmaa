@@ -57,8 +57,8 @@ export function PharmacistPickupsPage() {
 
   return (
     <AppShell
-      title="Counter Pickup Desk"
-      subtitle="Check in arriving outpatients and complete counter handoffs"
+      title="Counter pickups"
+      subtitle="Check in arriving patients and complete counter handovers"
     >
       <div className="space-y-5">
         <SuccessBanner message={bannerMessage} onDismiss={() => setBannerMessage(null)} />
@@ -115,10 +115,10 @@ export function PharmacistPickupsPage() {
                     >
                       {booking.prescriptionNumber}
                     </Link>{' '}
-                    · Counter {booking.counterCode} ({booking.counterName})
+                    , Counter {booking.counterCode} ({booking.counterName})
                   </p>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    Window: {new Date(booking.slotStartTime).toLocaleString()} –{' '}
+                    Window: {new Date(booking.slotStartTime).toLocaleString()} to{' '}
                     {new Date(booking.slotEndTime).toLocaleTimeString()}
                   </p>
                   {booking.isAtRisk && booking.atRiskReason ? (

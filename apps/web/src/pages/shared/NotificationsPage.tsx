@@ -55,7 +55,7 @@ export function NotificationsPage() {
   return (
     <AppShell
       title="Notifications"
-      subtitle="In-app operational, cold-chain, and prescription status alerts"
+      subtitle="Prescription, cold chain, and stock alerts for your role"
     >
       <div className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">

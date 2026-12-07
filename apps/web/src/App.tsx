@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/routing/ProtectedRoute';
+import { RouteTitle } from './components/routing/RouteTitle';
 import { LoadingState } from './components/ui/StateFeedback';
 import { AuthProvider, getHomeRouteForRole, useAuth } from './contexts/AuthContext';
 import { ThemeProvider } from './contexts/ThemeContext';
@@ -41,6 +42,7 @@ export function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
+        <RouteTitle />
         <Routes>
           <Route path="/" element={<HomeRedirect />} />
           <Route path="/login" element={<LoginPage />} />

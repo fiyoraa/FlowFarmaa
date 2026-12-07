@@ -27,6 +27,7 @@ import { analyticsApi, coldChainApi } from '../../api/endpoints';
 import { AppShell } from '../../components/layout/AppShell';
 import { ErrorAlert, LoadingState } from '../../components/ui/StateFeedback';
 import { Badge, BatchStatusBadge, LedgerMovementBadge } from '../../components/ui/StatusBadge';
+import { plural } from '../../lib/labels';
 
 function formatIdr(amount: number): string {
   return new Intl.NumberFormat('id-ID', {
@@ -77,10 +78,10 @@ export function AdminDashboardPage() {
 
   return (
     <AppShell
-      title="Pharmacy Operations Analytics"
+      title="Analytics"
       subtitle={
         data
-          ? `${data.pharmacyName} · SQL SLA & inventory aggregations + MongoDB cold-chain pipeline`
+          ? 'Waiting times, stock, and fridge status for the last 14 days'
           : 'Waiting time SLAs, inventory risks, pickup utilization, and cold-chain telemetry'
       }
     >
@@ -119,7 +120,7 @@ export function AdminDashboardPage() {
             >
               {fridges.map((f) => (
                 <option key={f.id} value={f.id}>
-                  {f.code} — {f.name}
+                  {f.code}, {f.name}
                 </option>
               ))}
             </select>
@@ -127,7 +128,7 @@ export function AdminDashboardPage() {
         </div>
 
         {analyticsQuery.isLoading ? (
-          <LoadingState label="Aggregating SQL & MongoDB operational metrics..." />
+          <LoadingState label="Loading analytics" />
         ) : analyticsQuery.isError ? (
           <ErrorAlert error={analyticsQuery.error} onRetry={() => void analyticsQuery.refetch()} />
         ) : data ? (
@@ -141,11 +142,11 @@ export function AdminDashboardPage() {
                 </div>
                 <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
                   {data.waitingTime.overallAvgMinutes !== null
-                    ? `${data.waitingTime.overallAvgMinutes}m / ${data.waitingTime.overallP90Minutes ?? '—'}m`
+                    ? `${data.waitingTime.overallAvgMinutes} min / ${data.waitingTime.overallP90Minutes ?? 'not available'} min`
                     : 'No dispensed Rx'}
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Targets: {data.waitingTime.nonCompoundedTargetMinutes}m std ·{' '}
+                  Targets: {data.waitingTime.nonCompoundedTargetMinutes} min standard,{' '}
                   {data.waitingTime.compoundedTargetMinutes}m compounded
                 </p>
               </div>
@@ -159,8 +160,8 @@ export function AdminDashboardPage() {
                   {data.pickupMetrics.utilizationPercent}%
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {data.pickupMetrics.totalBooked}/{data.pickupMetrics.totalCapacity} booked ·
-                  No-show {data.pickupMetrics.noShowRatePercent}%
+                  {data.pickupMetrics.totalBooked} of {data.pickupMetrics.totalCapacity} slots booked.{' '}
+                  No-show rate {data.pickupMetrics.noShowRatePercent}%
                 </p>
               </div>
 
@@ -170,11 +171,11 @@ export function AdminDashboardPage() {
                   <PackageX className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                 </div>
                 <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
-                  {data.stockAlerts.length} SKUs
+                  {plural(data.stockAlerts.length, 'drug')}
                 </p>
                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {data.stockAlerts.filter((a) => a.severity === 'STOCK_OUT').length} stock-out ·{' '}
-                  {data.stockAlerts.filter((a) => a.severity === 'LOW_STOCK').length} below reorder
+                  {plural(data.stockAlerts.filter((a) => a.severity === 'STOCK_OUT').length, 'drug')} out of stock.{' '}
+                  {plural(data.stockAlerts.filter((a) => a.severity === 'LOW_STOCK').length, 'drug')} below reorder level
                 </p>
               </div>
 
@@ -196,7 +197,7 @@ export function AdminDashboardPage() {
             <section className="grid gap-6 xl:grid-cols-2">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Daily waiting time (Avg & P90 minutes) vs SLA targets
+                  Daily waiting time, average and 90th percentile, against target
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   Dashed lines mark {data.waitingTime.nonCompoundedTargetMinutes}m non-compounded
@@ -263,12 +264,15 @@ export function AdminDashboardPage() {
                   <div>
                     <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white">
                       <ThermometerSnowflake className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                      Cold-chain timeline — {data.coldChainTimeline.refrigeratorCode ?? 'None'}
+                      Temperature history for {data.coldChainTimeline.refrigeratorCode ?? 'the selected refrigerator'}
                     </h2>
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      Shaded band: {data.coldChainTimeline.minSafeCelsius}–
-                      {data.coldChainTimeline.maxSafeCelsius}°C safe range ·{' '}
-                      {data.coldChainTimeline.excursions.length} excursion incident(s)
+                      Safe range {data.coldChainTimeline.minSafeCelsius} to {' '}
+                      {data.coldChainTimeline.maxSafeCelsius}°C. {
+                        data.coldChainTimeline.excursions.length === 0
+                          ? 'No excursions in this period'
+                          : `${data.coldChainTimeline.excursions.length} ${data.coldChainTimeline.excursions.length === 1 ? 'excursion' : 'excursions'} in this period`
+                      }
                     </p>
                   </div>
                 </div>
@@ -324,7 +328,7 @@ export function AdminDashboardPage() {
               </div>
             </section>
 
-            {/* Charts Row 2: Prescriptions per status & Top dispensed drugs */}
+            {/* Charts: prescriptions per status, top dispensed drugs */}
             <section className="grid gap-6 xl:grid-cols-2">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
@@ -396,7 +400,7 @@ export function AdminDashboardPage() {
             <section className="grid gap-6 lg:grid-cols-3">
               <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Stock-out & low-stock watchlist
+                  Stock-out and low-stock watchlist
                 </h2>
                 <ul className="mt-3 max-h-64 space-y-2 overflow-y-auto text-xs">
                   {data.stockAlerts.length === 0 ? (
@@ -443,7 +447,7 @@ export function AdminDashboardPage() {
                             {b.drugName} ({b.batchNumber})
                           </p>
                           <p className="font-mono text-[11px] text-slate-500">
-                            {b.expiryDate} ({b.daysUntilExpiry}d) · {b.quantityOnHand} units
+                            {b.expiryDate}, {b.daysUntilExpiry} days left, {b.quantityOnHand} units
                           </p>
                         </div>
                         <div className="text-right">

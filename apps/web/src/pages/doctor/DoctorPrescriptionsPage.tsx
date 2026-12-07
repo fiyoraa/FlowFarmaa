@@ -13,6 +13,7 @@ import {
   SuccessBanner,
 } from '../../components/ui/StateFeedback';
 import { Badge, PrescriptionStatusBadge } from '../../components/ui/StatusBadge';
+import { plural } from '../../lib/labels';
 
 const CANCELLABLE_STATUSES = new Set<PrescriptionStatus>([
   'SUBMITTED',
@@ -76,8 +77,8 @@ export function DoctorPrescriptionsPage() {
 
   return (
     <AppShell
-      title="My E-Prescriptions"
-      subtitle="Track submitted prescriptions and cancel active orders if therapy changes"
+      title="My prescriptions"
+      subtitle="Submitted prescriptions, their status, and cancellation when therapy changes"
     >
       <div className="space-y-5">
         <SuccessBanner message={bannerMessage} onDismiss={() => setBannerMessage(null)} />
@@ -166,8 +167,7 @@ export function DoctorPrescriptionsPage() {
                         ) : null}
                       </p>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Submitted {new Date(rx.submittedAt).toLocaleString()} · {rx.items.length}{' '}
-                        {rx.items.length === 1 ? 'medication' : 'medications'}
+                        Submitted {new Date(rx.submittedAt).toLocaleString()}. {plural(rx.items.length, 'medication')}
                       </p>
                     </div>
 
@@ -237,7 +237,7 @@ export function DoctorPrescriptionsPage() {
                                 ) : null}
                               </p>
                               <p className="text-xs text-slate-600 dark:text-slate-400">
-                                {item.dose} · {item.frequency} · {item.instructions}
+                                {item.dose}, {item.frequency}. {item.instructions}
                               </p>
                             </div>
                             <span className="font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
