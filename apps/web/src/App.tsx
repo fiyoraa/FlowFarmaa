@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import { CommandPalette, type CommandItem } from './components/ui/CommandPalette';
 import { ToastProvider } from './components/ui/Toast';
 import { ProtectedRoute } from './components/routing/ProtectedRoute';
@@ -25,7 +25,13 @@ import { PharmacistPickupsPage } from './pages/pharmacist/PharmacistPickupsPage'
 import { PharmacistQueuePage } from './pages/pharmacist/PharmacistQueuePage';
 import { PrescriptionDetailPage } from './pages/pharmacist/PrescriptionDetailPage';
 import { NotificationsPage } from './pages/shared/NotificationsPage';
-import { ComponentGalleryPage } from './pages/dev/ComponentGalleryPage';
+// The developer gallery is a reviewer tour, not part of a workflow. It is split
+// into its own chunk so the screens people use are not shipped with it.
+const ComponentGalleryPage = lazy(() =>
+  import('./pages/dev/ComponentGalleryPage').then((module) => ({
+    default: module.ComponentGalleryPage,
+  })),
+);
 import { getNavGroupsForRole } from './components/layout/AppShell';
 import { useKeyboardShortcut } from './lib/use-keyboard-shortcut';
 
@@ -117,7 +123,14 @@ export function App() {
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
-            <Route path="/dev/components" element={<ComponentGalleryPage />} />
+            <Route
+              path="/dev/components"
+              element={
+                <Suspense fallback={<LoadingState label="Loading the component gallery" />}>
+                  <ComponentGalleryPage />
+                </Suspense>
+              }
+            />
 
             {/* Doctor */}
             <Route
