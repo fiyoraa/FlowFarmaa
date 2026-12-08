@@ -100,8 +100,10 @@
       transform: translateY(4px);
     }
     to {
+      /* Ends at none, so a fixed child keeps the viewport as its containing
+         block once the fade has finished. */
       opacity: 1;
-      transform: translateY(0);
+      transform: none;
     }
   }
 

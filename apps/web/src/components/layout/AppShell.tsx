@@ -23,7 +23,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { isSandboxMode } from '../../api/client';
 import { resetSandboxState } from '../../api/demo-sandbox';
@@ -268,6 +268,7 @@ export function AppShell({
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
 
@@ -493,7 +494,12 @@ export function AppShell({
         {pulse ? <div className="border-b border-border bg-surface-panel px-4 py-2 sm:px-6 xl:hidden">{pulse}</div> : null}
 
         <main id="main" className={['flex-1 px-4 py-6 sm:px-6', user?.role === 'PATIENT' ? 'pb-24 lg:pb-6' : ''].join(' ')}>
-          <div className={wide ? 'w-full' : 'mx-auto w-full max-w-[1440px]'}>
+          {/*
+            The key restarts the short route fade on every navigation. The
+            animation ends at transform: none, so fixed children keep the
+            viewport as their containing block once it has finished.
+          */}
+          <div key={pathname} className={['route-enter', wide ? 'w-full' : 'mx-auto w-full max-w-[1440px]'].join(' ')}>
             <PageHeaderRow updatedAt={updatedAt} actions={actions} />
             {children}
           </div>
