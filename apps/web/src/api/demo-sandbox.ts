@@ -1570,6 +1570,7 @@ export async function handleSandboxRequest<T>(
 
   // Analytics dashboard
   if (cleanPath === '/analytics/dashboard') {
+    const requestedDays = Number(q.days || 14);
     const statusMap = new Map<PrescriptionStatus, number>();
     for (const rx of state.prescriptions) {
       statusMap.set(rx.status, (statusMap.get(rx.status) ?? 0) + 1);
@@ -1604,41 +1605,39 @@ export async function handleSandboxRequest<T>(
       .slice()
       .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt));
 
+    // At least ten days of waiting time, so the chart is meaningful before
+    // anyone touches the demo. Values wobble around the 30 min target and a few
+    // days run over it, which the attention strip picks up.
+    const baseSeries = [21, 24, 23, 26, 29, 31, 27, 24, 22, 25, 28, 26, 23, 24, 22, 27];
+    const pointCount = Math.min(requestedDays, 30);
+    const daily: AdminDashboardAnalytics['waitingTime']['daily'] = Array.from(
+      { length: pointCount },
+      (_, index) => {
+        const daysAgo = pointCount - 1 - index;
+        const avg = baseSeries[index % baseSeries.length]!;
+        return {
+          date: new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10),
+          nonCompoundedAvg: avg,
+          nonCompoundedP90: avg + 5 + (index % 3),
+          compoundedAvg: avg + 22 + (index % 4),
+          compoundedP90: avg + 30 + (index % 5),
+          dispensedCount: 8 + (index % 7),
+        };
+      },
+    );
+    const average = (values: number[]) =>
+      Math.round((values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length)) * 10) / 10;
+
     const dashboard: AdminDashboardAnalytics = {
       pharmacyId: state.pharmacies[0]!.id,
       pharmacyName: state.pharmacies[0]!.name,
-      days: Number(q.days || 14),
+      days: requestedDays,
       waitingTime: {
         nonCompoundedTargetMinutes: 30,
         compoundedTargetMinutes: 60,
-        overallAvgMinutes: 24,
-        overallP90Minutes: 29,
-        daily: [
-          {
-            date: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10),
-            nonCompoundedAvg: 21,
-            nonCompoundedP90: 28,
-            compoundedAvg: 44,
-            compoundedP90: 55,
-            dispensedCount: 12,
-          },
-          {
-            date: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
-            nonCompoundedAvg: 24,
-            nonCompoundedP90: 29,
-            compoundedAvg: 49,
-            compoundedP90: 58,
-            dispensedCount: 15,
-          },
-          {
-            date: new Date().toISOString().slice(0, 10),
-            nonCompoundedAvg: 24,
-            nonCompoundedP90: 24,
-            compoundedAvg: null,
-            compoundedP90: null,
-            dispensedCount: 1,
-          },
-        ],
+        overallAvgMinutes: average(daily.map((day) => day.nonCompoundedAvg ?? 0)),
+        overallP90Minutes: average(daily.map((day) => day.nonCompoundedP90 ?? 0)),
+        daily,
       },
       prescriptionsByStatus: Array.from(statusMap.entries()).map(([status, count]) => ({
         status,

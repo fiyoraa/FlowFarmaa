@@ -172,19 +172,21 @@ describe('Phase 7 Admin Analytics Dashboard & Static GitHub Pages Sandbox', () =
 
     await waitFor(() => {
       expect(
-        screen.getByText('Average 22.5 min this period, 29 min at the ninetieth percentile.'),
+        screen.getByText('Waiting time stayed within 30 min on 1 of 1 days.'),
       ).toBeInTheDocument();
     });
 
     // The attention strip leads the page with what needs action, not KPI tiles.
     expect(screen.getByRole('heading', { name: 'Needs attention' })).toBeInTheDocument();
-    expect(screen.getByText('1 drug below reorder level')).toBeInTheDocument();
-    expect(screen.getByText(/1 batch expires within 60 days/)).toBeInTheDocument();
+    expect(screen.getByText('Stock to handle')).toBeInTheDocument();
+    expect(
+      screen.getByText('1 drug below reorder, 1 batch expiring within 60 days.'),
+    ).toBeInTheDocument();
 
     // The cold-chain chart names the fridge it monitors, so a reader never has
     // to guess which one the values belong to.
     expect(screen.getByRole('heading', { name: 'Temperature history' })).toBeInTheDocument();
-    expect(screen.getByText(/FRIDGE-A1, safe range 2 to 8°C/i)).toBeInTheDocument();
+    expect(screen.getByText(/FRIDGE-A1, last 14 days/i)).toBeInTheDocument();
   });
 
   it('supports static GitHub Pages sandbox login, analytics aggregation, and FRIDGE-A1 excursion simulation', async () => {
