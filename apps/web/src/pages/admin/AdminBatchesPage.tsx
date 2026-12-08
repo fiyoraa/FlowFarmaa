@@ -1,19 +1,39 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Boxes, PackagePlus, Plus, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { PackagePlus, SlidersHorizontal, Trash2, TriangleAlert } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { drugsApi, inventoryApi } from '../../api/endpoints';
 import type { Batch, BatchStatus } from '../../api/types';
 import { AppShell } from '../../components/layout/AppShell';
-import { Modal } from '../../components/ui/Modal';
-import {
-  EmptyState,
-  ErrorAlert,
-  LoadingState,
-  SuccessBanner,
-} from '../../components/ui/StateFeedback';
-import { Badge, BatchStatusBadge } from '../../components/ui/StatusBadge';
+import { Button } from '../../components/ui/Button';
+import { DataTable, TBody, Td, Th, THead, Tr } from '../../components/ui/DataTable';
+import { Dialog } from '../../components/ui/Dialog';
+import { FilterChip, FilterChipRow } from '../../components/ui/FilterChip';
+import { FormField, TextInput } from '../../components/ui/FormField';
+import { InlineBanner } from '../../components/ui/InlineBanner';
+import { EmptyState, ErrorAlert, LoadingState, SuccessBanner } from '../../components/ui/StateFeedback';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { BATCH_STATUS, DRUG_FORM, STORAGE_LOCATION_TYPE, plural } from '../../lib/labels';
+import { formatRecordDate } from '../../lib/format';
 
-type StockActionType = 'receive' | 'adjust' | 'discard';
+type StockAction = 'receive' | 'adjust' | 'discard';
+
+const STATUS_FILTERS: Array<'' | BatchStatus> = ['', 'AVAILABLE', 'QUARANTINED', 'EXPIRED', 'DEPLETED'];
+
+const ACTION_TITLE: Record<StockAction, string> = {
+  receive: 'Receive stock',
+  adjust: 'Adjust stock count',
+  discard: 'Discard remaining stock',
+};
+
+const ACTION_VERB: Record<StockAction, string> = {
+  receive: 'Add to stock',
+  adjust: 'Record adjustment',
+  discard: 'Discard remaining stock',
+};
+
+function daysUntil(date: string): number {
+  return Math.ceil((new Date(date).getTime() - Date.now()) / 86_400_000);
+}
 
 export function AdminBatchesPage() {
   const queryClient = useQueryClient();
@@ -22,23 +42,19 @@ export function AdminBatchesPage() {
   const [nearExpiryOnly, setNearExpiryOnly] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
 
-  // Create batch state
   const [drugId, setDrugId] = useState('');
   const [storageLocationId, setStorageLocationId] = useState('');
   const [batchNumber, setBatchNumber] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
   const [initialQuantity, setInitialQuantity] = useState('50');
   const [receiveReason, setReceiveReason] = useState('Initial supplier batch receipt');
-  const [createValidationError, setCreateValidationError] = useState<string | null>(null);
+  const [createError, setCreateError] = useState<string | null>(null);
 
-  // Receive / Adjust / Discard modal state
-  const [stockModal, setStockModal] = useState<{ batch: Batch; type: StockActionType } | null>(
-    null,
-  );
-  const [qtyOrDelta, setQtyOrDelta] = useState('10');
-  const [actionReason, setActionReason] = useState('');
-  const [actionValidationError, setActionValidationError] = useState<string | null>(null);
-  const [bannerMessage, setBannerMessage] = useState<string | null>(null);
+  const [stockAction, setStockAction] = useState<{ batch: Batch; type: StockAction } | null>(null);
+  const [quantity, setQuantity] = useState('10');
+  const [reason, setReason] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<string | null>(null);
 
   const batchesQuery = useQuery({
     queryKey: ['admin', 'batches', statusFilter, nearExpiryOnly],
@@ -65,122 +81,117 @@ export function AdminBatchesPage() {
     queryFn: inventoryApi.listStorageLocations,
   });
 
-  const refreshInventory = () => {
+  const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin', 'batches'] });
     void queryClient.invalidateQueries({ queryKey: ['admin', 'low-stock'] });
     void queryClient.invalidateQueries({ queryKey: ['inventory'] });
   };
 
-  const createBatchMutation = useMutation({
+  const createBatch = useMutation({
     mutationFn: inventoryApi.createBatch,
     onSuccess: (created) => {
-      setBannerMessage(`Created batch ${created.batchNumber} (${created.quantityOnHand} on hand).`);
+      setConfirmation(
+        `Batch ${created.batchNumber} received with ${plural(created.quantityOnHand, 'unit')}.`,
+      );
       setCreateOpen(false);
-      refreshInventory();
+      refresh();
     },
   });
 
-  const receiveMutation = useMutation({
-    mutationFn: ({ id, quantity, reason }: { id: string; quantity: number; reason: string }) =>
-      inventoryApi.receiveStock(id, { quantity, reason }),
-    onSuccess: (updated) => {
-      setBannerMessage(`Received stock into ${updated.batchNumber}.`);
-      setStockModal(null);
-      refreshInventory();
+  const stockMutation = useMutation({
+    mutationFn: async (payload: { batch: Batch; type: StockAction; quantity: number; reason: string }) => {
+      if (payload.type === 'receive') {
+        return inventoryApi.receiveStock(payload.batch.id, {
+          quantity: payload.quantity,
+          reason: payload.reason,
+        });
+      }
+      if (payload.type === 'adjust') {
+        return inventoryApi.adjustStock(payload.batch.id, {
+          delta: payload.quantity,
+          reason: payload.reason,
+        });
+      }
+      return inventoryApi.discardBatch(payload.batch.id, { reason: payload.reason });
     },
-  });
-
-  const adjustMutation = useMutation({
-    mutationFn: ({ id, delta, reason }: { id: string; delta: number; reason: string }) =>
-      inventoryApi.adjustStock(id, { delta, reason }),
-    onSuccess: (updated) => {
-      setBannerMessage(`Stock opname adjustment recorded on ${updated.batchNumber}.`);
-      setStockModal(null);
-      refreshInventory();
-    },
-  });
-
-  const discardMutation = useMutation({
-    mutationFn: ({ id, reason }: { id: string; reason: string }) =>
-      inventoryApi.discardBatch(id, { reason }),
-    onSuccess: (updated) => {
-      setBannerMessage(`Discarded remaining stock in ${updated.batchNumber}.`);
-      setStockModal(null);
-      refreshInventory();
+    onSuccess: (updated, variables) => {
+      setConfirmation(
+        variables.type === 'discard'
+          ? `Discarded the remaining stock in ${updated.batchNumber}.`
+          : `Recorded the change in ${updated.batchNumber}.`,
+      );
+      setStockAction(null);
+      refresh();
     },
   });
 
   const drugs = drugsQuery.data?.items ?? [];
   const locations = locationsQuery.data ?? [];
-  const selectedDrug = drugs.find((d) => d.id === drugId);
+  const selectedDrug = drugs.find((drug) => drug.id === drugId);
   const filteredLocations = selectedDrug?.requiresColdChain
-    ? locations.filter((loc) => loc.locationType === 'REFRIGERATOR' && Boolean(loc.refrigeratorId))
+    ? locations.filter((location) => location.locationType === 'REFRIGERATOR')
     : locations;
 
-  const handleCreateBatch = (event: FormEvent) => {
-    event.preventDefault();
-    setCreateValidationError(null);
+  const saveBatch = (): boolean => {
+    setCreateError(null);
     if (!drugId || !storageLocationId || !batchNumber.trim() || !expiryDate) {
-      setCreateValidationError(
-        'Drug, storage location, batch number, and expiry date are required.',
-      );
-      return;
+      setCreateError('Choose a drug, a storage location, a batch number, and an expiry date.');
+      return false;
     }
-    const qty = Number(initialQuantity);
-    if (!Number.isInteger(qty) || qty < 0) {
-      setCreateValidationError('Initial quantity must be a whole number >= 0.');
-      return;
+    const quantityNumber = Number(initialQuantity);
+    if (!Number.isInteger(quantityNumber) || quantityNumber < 0) {
+      setCreateError('The starting quantity must be a whole number of 0 or more.');
+      return false;
     }
-
-    const loc = locations.find((l) => l.id === storageLocationId);
-    createBatchMutation.mutate({
+    const location = locations.find((candidate) => candidate.id === storageLocationId);
+    createBatch.mutate({
       drugId,
       storageLocationId,
-      refrigeratorId: loc?.refrigeratorId ?? null,
+      refrigeratorId: location?.refrigeratorId ?? null,
       batchNumber: batchNumber.trim(),
       expiryDate,
-      initialQuantity: qty,
+      initialQuantity: quantityNumber,
       receiveReason: receiveReason.trim() || undefined,
     });
+    return true;
   };
 
-  const handleStockAction = (event: FormEvent) => {
-    event.preventDefault();
-    setActionValidationError(null);
-    if (!stockModal) return;
-
-    if (!actionReason.trim()) {
-      setActionValidationError('Provide a documented reason for the stock ledger.');
-      return;
+  const saveStockAction = (): boolean => {
+    if (!stockAction) return false;
+    setActionError(null);
+    if (!reason.trim()) {
+      setActionError('Write a reason. It is stored in the stock ledger with your name.');
+      return false;
     }
-
-    if (stockModal.type === 'discard') {
-      discardMutation.mutate({ id: stockModal.batch.id, reason: actionReason.trim() });
-      return;
+    if (stockAction.type === 'discard') {
+      stockMutation.mutate({ batch: stockAction.batch, type: 'discard', quantity: 0, reason: reason.trim() });
+      return true;
     }
-
-    const num = Number(qtyOrDelta);
-    if (stockModal.type === 'receive') {
-      if (!Number.isInteger(num) || num < 1) {
-        setActionValidationError('Receive quantity must be a whole number >= 1.');
-        return;
+    const value = Number(quantity);
+    if (stockAction.type === 'receive') {
+      if (!Number.isInteger(value) || value < 1) {
+        setActionError('The quantity to receive must be a whole number of at least 1.');
+        return false;
       }
-      receiveMutation.mutate({
-        id: stockModal.batch.id,
-        quantity: num,
-        reason: actionReason.trim(),
-      });
-    } else {
-      if (!Number.isInteger(num) || num === 0) {
-        setActionValidationError('Adjustment delta must be a non-zero integer (+ or -).');
-        return;
-      }
-      adjustMutation.mutate({
-        id: stockModal.batch.id,
-        delta: num,
-        reason: actionReason.trim(),
-      });
+    } else if (!Number.isInteger(value) || value === 0) {
+      setActionError('The adjustment must be a whole number, positive or negative, that is not 0.');
+      return false;
     }
+    stockMutation.mutate({ batch: stockAction.batch, type: stockAction.type, quantity: value, reason: reason.trim() });
+    return true;
+  };
+
+  const openStockAction = (batch: Batch, type: StockAction) => {
+    setQuantity(type === 'adjust' ? '-1' : '20');
+    setReason(
+      type === 'receive'
+        ? 'Supplier restock delivery'
+        : type === 'adjust'
+          ? 'Stock count variance'
+          : 'Expired or damaged lot write-off',
+    );
+    setActionError(null);
+    setStockAction({ batch, type });
   };
 
   const batches = batchesQuery.data?.items ?? [];
@@ -189,386 +200,332 @@ export function AdminBatchesPage() {
   return (
     <AppShell
       title="Inventory"
-      subtitle="Batches, expiry dates, storage, stock counts, and discards for your depot"
+      subtitle="Batches, expiry dates, storage, stock counts, and discards for this depot"
     >
-      <div className="space-y-5">
-        <SuccessBanner message={bannerMessage} onDismiss={() => setBannerMessage(null)} />
+      <div className="space-y-4">
+        <SuccessBanner message={confirmation} onDismiss={() => setConfirmation(null)} />
 
         {lowStockItems.length > 0 ? (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
-            <div className="flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-600" />
-              <span>
-                <strong>Low stock alert ({lowStockItems.length}):</strong>{' '}
-                {lowStockItems
-                  .map((i) => `${i.genericName} (${i.totalAvailable}/${i.reorderLevel})`)
-                  .join(', ')}
-              </span>
-            </div>
-          </div>
+          <InlineBanner family="warn">
+            {lowStockItems.length === 1
+              ? `${lowStockItems[0]!.genericName} is below its reorder level: ${lowStockItems[0]!.totalAvailable} left, reorder at ${lowStockItems[0]!.reorderLevel}.`
+              : `${plural(lowStockItems.length, 'drug')} are below their reorder level: ${lowStockItems
+                  .map((item) => `${item.genericName}, ${item.totalAvailable} left`)
+                  .join('; ')}.`}
+          </InlineBanner>
         ) : null}
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
-            {(['', 'AVAILABLE', 'QUARANTINED', 'EXPIRED', 'DEPLETED'] as const).map((status) => (
-              <button
-                key={status || 'ALL'}
-                type="button"
-                onClick={() => setStatusFilter(status)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                  statusFilter === status
-                    ? 'bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950'
-                    : 'border border-slate-200 bg-white text-slate-700 dark:border-[#1E2E2E] dark:bg-[#131D1D] dark:text-slate-300'
-                }`}
-              >
-                {status || 'All statuses'}
-              </button>
-            ))}
-
-            <label className="ml-2 inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300">
-              <input
-                type="checkbox"
-                checked={nearExpiryOnly}
-                onChange={(e) => setNearExpiryOnly(e.target.checked)}
-              />
-              Expiring ≤ 60 days
-            </label>
+            <FilterChipRow label="Filter inventory by status">
+              {STATUS_FILTERS.map((status) => (
+                <FilterChip
+                  key={status || 'all'}
+                  label={status === '' ? 'All' : BATCH_STATUS[status].label}
+                  selected={statusFilter === status}
+                  onClick={() => setStatusFilter(status)}
+                />
+              ))}
+            </FilterChipRow>
+            <FilterChip
+              label="Expiring within 60 days"
+              selected={nearExpiryOnly}
+              onClick={() => setNearExpiryOnly((value) => !value)}
+            />
           </div>
 
-          <button
-            type="button"
+          <Button
+            level="primary"
+            icon={<PackagePlus aria-hidden="true" className="h-4 w-4" />}
             onClick={() => {
-              setCreateValidationError(null);
+              setCreateError(null);
               setCreateOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 dark:bg-teal-500 dark:text-slate-950"
           >
-            <Plus className="h-4 w-4" />
             Receive new batch
-          </button>
+          </Button>
         </div>
 
         {batchesQuery.isLoading ? (
-          <LoadingState label="Loading inventory batches..." />
+          <LoadingState label="Loading inventory" />
         ) : batchesQuery.isError ? (
           <ErrorAlert error={batchesQuery.error} onRetry={() => void batchesQuery.refetch()} />
         ) : batches.length === 0 ? (
           <EmptyState
-            title="No batches found"
-            description="No stock batches match the selected filters."
+            title="No batches match this filter"
+            description="Clear the status filter, or receive a new batch into this depot."
+            action={
+              <Button level="secondary" onClick={() => setCreateOpen(true)}>
+                Receive new batch
+              </Button>
+            }
           />
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600 dark:border-[#1E2E2E] dark:bg-[#0D1414] dark:text-slate-400">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">Batch #</th>
-                    <th className="px-4 py-3 font-medium">Medication</th>
-                    <th className="px-4 py-3 font-medium">Location</th>
-                    <th className="px-4 py-3 font-medium">Expiry</th>
-                    <th className="px-4 py-3 font-medium">On hand / Res / Avail</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 text-right font-medium">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#1E2E2E]">
-                  {batches.map((batch) => {
-                    const daysLeft = Math.ceil(
-                      (new Date(batch.expiryDate).getTime() - Date.now()) / 86_400_000,
-                    );
-                    return (
-                      <tr
-                        key={batch.id}
-                        className="hover:bg-slate-50/70 dark:hover:bg-[#1A2828]/40"
-                      >
-                        <td className="px-4 py-3 font-mono text-xs font-semibold">
-                          {batch.batchNumber}
-                        </td>
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-slate-900 dark:text-white">
-                            {batch.drugName}
-                          </p>
-                          <p className="font-mono text-[11px] text-slate-500">{batch.drugSku}</p>
-                        </td>
-                        <td className="px-4 py-3 text-xs">{batch.storageLocationCode}</td>
-                        <td className="px-4 py-3 font-mono text-xs">
-                          <span>{batch.expiryDate.slice(0, 10)}</span>
-                          {daysLeft > 0 && daysLeft <= 60 ? (
-                            <span className="ml-1.5">
-                              <Badge label={`${daysLeft}d`} variant="amber" />
-                            </span>
-                          ) : null}
-                        </td>
-                        <td className="px-4 py-3 font-mono text-xs tabular-nums">
-                          {batch.quantityOnHand} / {batch.quantityReserved} /{' '}
-                          <strong className="text-teal-700 dark:text-teal-300">
-                            {batch.availableQuantity}
-                          </strong>
-                        </td>
-                        <td className="px-4 py-3">
-                          <BatchStatusBadge status={batch.status} />
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <div className="inline-flex flex-wrap justify-end gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setQtyOrDelta('20');
-                                setActionReason('Supplier restock delivery');
-                                setActionValidationError(null);
-                                setStockModal({ batch, type: 'receive' });
-                              }}
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs font-medium hover:bg-slate-100 dark:border-[#243636]"
-                            >
-                              <PackagePlus className="h-3 w-3" /> Receive
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setQtyOrDelta('-1');
-                                setActionReason('Monthly stock opname count variance');
-                                setActionValidationError(null);
-                                setStockModal({ batch, type: 'adjust' });
-                              }}
-                              className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 text-xs font-medium hover:bg-slate-100 dark:border-[#243636]"
-                            >
-                              <SlidersHorizontal className="h-3 w-3" /> Adjust
-                            </button>
-                            <button
-                              type="button"
-                              disabled={batch.quantityOnHand <= 0 || batch.quantityReserved > 0}
-                              title={
-                                batch.quantityReserved > 0
-                                  ? 'Cannot discard while units are reserved'
-                                  : undefined
-                              }
-                              onClick={() => {
-                                setActionReason('Expired or damaged lot write-off');
-                                setActionValidationError(null);
-                                setStockModal({ batch, type: 'discard' });
-                              }}
-                              className="inline-flex items-center gap-1 rounded-md border border-rose-200 px-2 py-1 text-xs font-medium text-rose-700 hover:bg-rose-50 disabled:opacity-40 dark:border-rose-900/60 dark:text-rose-300"
-                            >
-                              <Trash2 className="h-3 w-3" /> Discard
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <DataTable label="Inventory batches">
+            <THead>
+              <Tr>
+                <Th>Batch</Th>
+                <Th>Drug</Th>
+                <Th>Location</Th>
+                <Th>Expiry</Th>
+                <Th numeric>On hand</Th>
+                <Th numeric>Reserved</Th>
+                <Th numeric>Available</Th>
+                <Th>Status</Th>
+                <Th>
+                  <span className="sr-only">Actions</span>
+                </Th>
+              </Tr>
+            </THead>
+            <TBody>
+              {batches.map((batch) => {
+                const remaining = daysUntil(batch.expiryDate);
+                return (
+                  <Tr key={batch.id}>
+                    <Td mono>{batch.batchNumber}</Td>
+                    <Td>
+                      <p className="font-medium text-primary">{batch.drugName}</p>
+                      <p className="font-mono text-caption text-tertiary">{batch.drugSku}</p>
+                    </Td>
+                    <Td mono>{batch.storageLocationCode}</Td>
+                    <Td>
+                      <span className="tabular-nums">{formatRecordDate(batch.expiryDate)}</span>
+                      {remaining > 0 && remaining <= 60 ? (
+                        <span className="mt-1 block">
+                          <StatusBadge family="warn">
+                            {plural(remaining, 'day')} left
+                          </StatusBadge>
+                        </span>
+                      ) : null}
+                    </Td>
+                    <Td numeric>{batch.quantityOnHand}</Td>
+                    <Td numeric>{batch.quantityReserved}</Td>
+                    <Td numeric className="font-medium">
+                      {batch.availableQuantity}
+                    </Td>
+                    <Td>
+                      <StatusBadge family={BATCH_STATUS[batch.status].family}>
+                        {BATCH_STATUS[batch.status].label}
+                      </StatusBadge>
+                    </Td>
+                    <Td>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Button
+                          level="secondary"
+                          icon={<PackagePlus aria-hidden="true" className="h-3.5 w-3.5" />}
+                          onClick={() => openStockAction(batch, 'receive')}
+                        >
+                          Receive
+                        </Button>
+                        <Button
+                          level="secondary"
+                          icon={<SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />}
+                          onClick={() => openStockAction(batch, 'adjust')}
+                        >
+                          Adjust
+                        </Button>
+                        <Button
+                          level="secondary"
+                          icon={<Trash2 aria-hidden="true" className="h-3.5 w-3.5" />}
+                          disabled={batch.quantityOnHand <= 0 || batch.quantityReserved > 0}
+                          onClick={() => openStockAction(batch, 'discard')}
+                        >
+                          Discard
+                        </Button>
+                      </div>
+                    </Td>
+                  </Tr>
+                );
+              })}
+            </TBody>
+          </DataTable>
         )}
+
+        <p className="flex items-center gap-2 text-caption text-tertiary">
+          <TriangleAlert aria-hidden="true" className="h-3.5 w-3.5" />
+          You cannot discard a batch while units are reserved. Release the reservation first.
+        </p>
       </div>
 
-      {/* Create Batch Modal */}
-      <Modal
+      <Dialog
         open={createOpen}
-        title="Receive new inventory batch"
-        description="Cold-chain medications must be assigned to an active refrigerator location."
+        title="Receive a new batch"
+        description="Cold-chain medications must go into a refrigerator location. The receipt is written to the stock ledger."
         onClose={() => setCreateOpen(false)}
+        confirmLabel="Receive batch"
+        confirmLoading={createBatch.isPending}
+        onConfirm={() => {
+          saveBatch();
+        }}
       >
-        <form onSubmit={handleCreateBatch} className="space-y-3.5">
-          {createValidationError ? (
-            <div className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
-              {createValidationError}
-            </div>
+        <form
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            saveBatch();
+          }}
+          className="space-y-3"
+        >
+          {createError ? (
+            <p role="alert" className="text-caption text-danger">
+              {createError}
+            </p>
           ) : null}
-          <ErrorAlert error={createBatchMutation.error} />
+          <ErrorAlert error={createBatch.error} />
 
-          <div>
-            <label htmlFor="batch-drug" className="block text-xs font-medium">
-              Medication
-            </label>
-            <select
-              id="batch-drug"
-              value={drugId}
-              onChange={(e) => {
-                setDrugId(e.target.value);
-                setStorageLocationId('');
-              }}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-[#243636] dark:bg-[#0D1414]"
-            >
-              <option value="">Select medication...</option>
-              {drugs.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.genericName} ({d.strength}) {d.requiresColdChain ? '[Cold Chain]' : ''}
-                </option>
-              ))}
-            </select>
-          </div>
+          <FormField label="Medication" required>
+            {({ controlId }) => (
+              <select
+                id={controlId}
+                value={drugId}
+                onChange={(event) => {
+                  setDrugId(event.target.value);
+                  setStorageLocationId('');
+                }}
+                className="h-9 w-full rounded-control border border-border-strong bg-surface-panel px-3 text-body text-primary"
+              >
+                <option value="">Choose a medication</option>
+                {drugs.map((drug) => (
+                  <option key={drug.id} value={drug.id}>
+                    {drug.genericName}, {DRUG_FORM[drug.form]} {drug.strength}
+                    {drug.requiresColdChain ? ', cold chain' : ''}
+                  </option>
+                ))}
+              </select>
+            )}
+          </FormField>
 
-          <div>
-            <label htmlFor="batch-loc" className="block text-xs font-medium">
-              Storage location {selectedDrug?.requiresColdChain ? '(Refrigerator required)' : ''}
-            </label>
-            <select
-              id="batch-loc"
-              value={storageLocationId}
-              onChange={(e) => setStorageLocationId(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-[#243636] dark:bg-[#0D1414]"
-            >
-              <option value="">Select location...</option>
-              {filteredLocations.map((loc) => (
-                <option key={loc.id} value={loc.id}>
-                  {loc.code}, {loc.name} ({loc.locationType})
-                </option>
-              ))}
-            </select>
-          </div>
+          <FormField
+            label="Storage location"
+            required
+            helper={selectedDrug?.requiresColdChain ? 'This medication must go into a refrigerator.' : undefined}
+          >
+            {({ controlId }) => (
+              <select
+                id={controlId}
+                value={storageLocationId}
+                onChange={(event) => setStorageLocationId(event.target.value)}
+                className="h-9 w-full rounded-control border border-border-strong bg-surface-panel px-3 text-body text-primary"
+              >
+                <option value="">Choose a location</option>
+                {filteredLocations.map((location) => (
+                  <option key={location.id} value={location.id}>
+                    {location.code}, {STORAGE_LOCATION_TYPE[location.locationType]}
+                  </option>
+                ))}
+              </select>
+            )}
+          </FormField>
 
           <div className="grid gap-3 sm:grid-cols-3">
-            <div>
-              <label htmlFor="batch-no" className="block text-xs font-medium">
-                Batch number
-              </label>
-              <input
-                id="batch-no"
-                type="text"
-                value={batchNumber}
-                onChange={(e) => setBatchNumber(e.target.value)}
-                placeholder="LOT-2026-099"
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-sm dark:border-[#243636] dark:bg-[#0D1414]"
-              />
-            </div>
-            <div>
-              <label htmlFor="batch-exp" className="block text-xs font-medium">
-                Expiry date
-              </label>
-              <input
-                id="batch-exp"
-                type="date"
-                value={expiryDate}
-                onChange={(e) => setExpiryDate(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-[#243636] dark:bg-[#0D1414]"
-              />
-            </div>
-            <div>
-              <label htmlFor="batch-qty" className="block text-xs font-medium">
-                Initial quantity
-              </label>
-              <input
-                id="batch-qty"
-                type="number"
-                min={0}
-                value={initialQuantity}
-                onChange={(e) => setInitialQuantity(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-sm dark:border-[#243636] dark:bg-[#0D1414]"
-              />
-            </div>
+            <FormField label="Batch number" required>
+              {({ controlId }) => (
+                <TextInput
+                  id={controlId}
+                  value={batchNumber}
+                  onChange={(event) => setBatchNumber(event.target.value)}
+                  placeholder="LOT-2026-099"
+                  className="font-mono"
+                />
+              )}
+            </FormField>
+            <FormField label="Expiry date" required>
+              {({ controlId }) => (
+                <TextInput
+                  id={controlId}
+                  type="date"
+                  value={expiryDate}
+                  onChange={(event) => setExpiryDate(event.target.value)}
+                />
+              )}
+            </FormField>
+            <FormField label="Starting quantity" required>
+              {({ controlId }) => (
+                <TextInput
+                  id={controlId}
+                  type="number"
+                  min={0}
+                  value={initialQuantity}
+                  onChange={(event) => setInitialQuantity(event.target.value)}
+                  className="tabular-nums"
+                />
+              )}
+            </FormField>
           </div>
 
-          <div>
-            <label htmlFor="batch-reason" className="block text-xs font-medium">
-              Ledger receipt reason
-            </label>
-            <input
-              id="batch-reason"
-              type="text"
-              value={receiveReason}
-              onChange={(e) => setReceiveReason(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-[#243636] dark:bg-[#0D1414]"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setCreateOpen(false)}
-              className="rounded-lg border border-slate-200 px-3.5 py-2 text-sm dark:border-[#243636]"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={createBatchMutation.isPending}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60"
-            >
-              <Boxes className="h-4 w-4" />
-              {createBatchMutation.isPending ? 'Saving...' : 'Create batch'}
-            </button>
-          </div>
+          <FormField label="Reason for the stock ledger" required>
+            {({ controlId }) => (
+              <TextInput
+                id={controlId}
+                value={receiveReason}
+                onChange={(event) => setReceiveReason(event.target.value)}
+              />
+            )}
+          </FormField>
         </form>
-      </Modal>
+      </Dialog>
 
-      {/* Stock Action Modal (Receive / Adjust / Discard) */}
-      <Modal
-        open={Boolean(stockModal)}
+      <Dialog
+        open={Boolean(stockAction)}
         title={
-          stockModal
-            ? `${stockModal.type === 'receive' ? 'Receive stock' : stockModal.type === 'adjust' ? 'Stock opname adjustment' : 'Discard remaining stock'}: ${stockModal.batch.batchNumber}`
-            : ''
+          stockAction ? `${ACTION_TITLE[stockAction.type]}, batch ${stockAction.batch.batchNumber}` : ''
         }
-        description="Every stock mutation appends an immutable entry to stock_ledger."
-        onClose={() => setStockModal(null)}
+        description={
+          stockAction?.type === 'discard'
+            ? `Discarding removes the ${stockAction.batch.quantityOnHand} units left in this batch. This cannot be undone.`
+            : 'Every stock change is written to the stock ledger with your name and this reason.'
+        }
+        onClose={() => setStockAction(null)}
+        confirmLabel={stockAction ? ACTION_VERB[stockAction.type] : 'Confirm'}
+        confirmLevel={stockAction?.type === 'discard' ? 'destructive' : 'primary'}
+        confirmLoading={stockMutation.isPending}
+        onConfirm={() => {
+          saveStockAction();
+        }}
       >
-        <form onSubmit={handleStockAction} className="space-y-4">
-          {actionValidationError ? (
-            <div className="rounded-lg bg-rose-50 p-3 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
-              {actionValidationError}
-            </div>
+        <form
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            saveStockAction();
+          }}
+          className="space-y-3"
+        >
+          {actionError ? (
+            <p role="alert" className="text-caption text-danger">
+              {actionError}
+            </p>
           ) : null}
-          <ErrorAlert
-            error={receiveMutation.error || adjustMutation.error || discardMutation.error}
-          />
+          <ErrorAlert error={stockMutation.error} />
 
-          {stockModal && stockModal.type !== 'discard' ? (
-            <div>
-              <label htmlFor="stock-qty-input" className="block text-xs font-medium">
-                {stockModal.type === 'receive'
-                  ? 'Quantity to add (positive integer)'
-                  : 'Signed adjustment delta (e.g., -2 or +5)'}
-              </label>
-              <input
-                id="stock-qty-input"
-                type="number"
-                value={qtyOrDelta}
-                onChange={(e) => setQtyOrDelta(e.target.value)}
-                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 font-mono text-sm dark:border-[#243636] dark:bg-[#0D1414]"
+          {stockAction && stockAction.type !== 'discard' ? (
+            <FormField
+              label={stockAction.type === 'receive' ? 'Quantity to add' : 'Adjustment, for example -2 or 5'}
+              required
+            >
+              {({ controlId }) => (
+                <TextInput
+                  id={controlId}
+                  type="number"
+                  value={quantity}
+                  onChange={(event) => setQuantity(event.target.value)}
+                  className="tabular-nums"
+                />
+              )}
+            </FormField>
+          ) : null}
+
+          <FormField label="Reason" required>
+            {({ controlId }) => (
+              <textarea
+                id={controlId}
+                rows={2}
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+                className="w-full rounded-control border border-border-strong bg-surface-panel px-3 py-2 text-body text-primary"
               />
-            </div>
-          ) : null}
-
-          <div>
-            <label htmlFor="stock-action-reason" className="block text-xs font-medium">
-              Audit / ledger reason
-            </label>
-            <textarea
-              id="stock-action-reason"
-              rows={2}
-              value={actionReason}
-              onChange={(e) => setActionReason(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm dark:border-[#243636] dark:bg-[#0D1414]"
-            />
-          </div>
-
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setStockModal(null)}
-              className="rounded-lg border border-slate-200 px-3.5 py-2 text-sm dark:border-[#243636]"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={
-                receiveMutation.isPending || adjustMutation.isPending || discardMutation.isPending
-              }
-              className={`rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-60 ${
-                stockModal?.type === 'discard'
-                  ? 'bg-rose-600 hover:bg-rose-700'
-                  : 'bg-teal-600 hover:bg-teal-700'
-              }`}
-            >
-              Confirm movement
-            </button>
-          </div>
+            )}
+          </FormField>
         </form>
-      </Modal>
+      </Dialog>
     </AppShell>
   );
 }

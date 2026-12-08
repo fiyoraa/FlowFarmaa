@@ -1,26 +1,31 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { AlertTriangle, Plus, Search, ShieldAlert, Trash2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { AlertTriangle, Search, Trash2, X } from 'lucide-react';
+import { useEffect, useId, useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { drugsApi, patientsApi, pharmaciesApi, prescriptionsApi } from '../../api/endpoints';
-import type { Drug, PatientSummary } from '../../api/types';
+import type { Drug, PatientAllergy, PatientSummary } from '../../api/types';
 import { AppShell } from '../../components/layout/AppShell';
-import { ErrorAlert, LoadingState } from '../../components/ui/StateFeedback';
-import { Badge, SeverityBadge } from '../../components/ui/StatusBadge';
+import { Button } from '../../components/ui/Button';
+import { FormField, TextInput } from '../../components/ui/FormField';
+import { InlineBanner } from '../../components/ui/InlineBanner';
+import { EmptyState, ErrorAlert } from '../../components/ui/StateFeedback';
+import { SeverityBadge, StatusBadge } from '../../components/ui/StatusBadge';
+import { formatRecordDate } from '../../lib/format';
+import { DRUG_FORM, plural } from '../../lib/labels';
 
-interface DraftPrescriptionItem {
+interface DraftItem {
   key: string;
-  drug: Drug | null;
+  drug: Drug;
   dose: string;
   frequency: string;
   quantity: string;
   instructions: string;
 }
 
-function createEmptyItem(): DraftPrescriptionItem {
+function draftFromDrug(drug: Drug): DraftItem {
   return {
-    key: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-    drug: null,
+    key: `${drug.id}_${Math.random().toString(36).slice(2, 7)}`,
+    drug,
     dose: '',
     frequency: '',
     quantity: '1',
@@ -28,23 +33,49 @@ function createEmptyItem(): DraftPrescriptionItem {
   };
 }
 
+/** Warnings that must be read before the submit button, never after it. */
+function AllergyPanel({ allergies }: { allergies: PatientAllergy[] }) {
+  if (allergies.length === 0) {
+    return (
+      <p className="text-caption text-secondary">
+        No allergies recorded for this patient. Confirm with the patient if you are unsure.
+      </p>
+    );
+  }
+
+  return (
+    <div className="rounded-panel border border-danger bg-danger-subtle p-3 text-danger">
+      <p className="flex items-center gap-2 text-body font-medium">
+        <AlertTriangle aria-hidden="true" className="h-4 w-4 shrink-0" />
+        {plural(allergies.length, 'recorded allergy', 'recorded allergies')}
+      </p>
+      <ul className="mt-2 space-y-1 text-caption">
+        {allergies.map((allergy) => (
+          <li key={allergy.id} className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{allergy.allergen}</span>
+            <SeverityBadge severity={allergy.severity} />
+            {allergy.reactionNote ? <span>{allergy.reactionNote}</span> : null}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function CreatePrescriptionPage() {
   const navigate = useNavigate();
+  const formId = useId();
 
   const [pharmacyId, setPharmacyId] = useState('');
   const [patientSearch, setPatientSearch] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<PatientSummary | null>(null);
   const [drugSearch, setDrugSearch] = useState('');
-  const [activeRowKey, setActiveRowKey] = useState<string | null>(null);
-  const [items, setItems] = useState<DraftPrescriptionItem[]>([createEmptyItem()]);
+  const [items, setItems] = useState<DraftItem[]>([]);
   const [isCompounded, setIsCompounded] = useState(false);
   const [clinicalNotes, setClinicalNotes] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
 
-  const pharmaciesQuery = useQuery({
-    queryKey: ['pharmacies'],
-    queryFn: pharmaciesApi.list,
-  });
+  const pharmaciesQuery = useQuery({ queryKey: ['pharmacies'], queryFn: pharmaciesApi.list });
 
   useEffect(() => {
     if (!pharmacyId && pharmaciesQuery.data && pharmaciesQuery.data.length > 0) {
@@ -54,109 +85,89 @@ export function CreatePrescriptionPage() {
 
   const patientsQuery = useQuery({
     queryKey: ['patients', 'search', patientSearch],
-    queryFn: () => patientsApi.list({ search: patientSearch.trim() || undefined, limit: 15 }),
+    queryFn: () => patientsApi.list({ search: patientSearch.trim() || undefined, limit: 10 }),
   });
 
   const drugsQuery = useQuery({
     queryKey: ['drugs', 'search', drugSearch],
-    queryFn: () => drugsApi.list({ search: drugSearch.trim() || undefined, limit: 25 }),
+    queryFn: () => drugsApi.list({ search: drugSearch.trim() || undefined, limit: 20 }),
   });
 
   const createMutation = useMutation({
     mutationFn: prescriptionsApi.create,
     onSuccess: (created) => {
-      navigate('/doctor', {
-        replace: true,
-        state: { createdNumber: created.prescriptionNumber },
-      });
+      navigate('/doctor', { replace: true, state: { createdNumber: created.prescriptionNumber } });
     },
   });
 
-  const assignDrugToActiveRow = (drug: Drug) => {
-    const targetKey = activeRowKey ?? items[items.length - 1]?.key;
-    setItems((prev) =>
-      prev.map((row) =>
-        row.key === targetKey
-          ? {
-              ...row,
-              drug,
-              dose: row.dose || drug.strength,
-            }
-          : row,
-      ),
-    );
-    setActiveRowKey(null);
+  const allergies = selectedPatient?.allergies ?? [];
+  const allergyMatchedDrugIds = new Set(
+    allergies.map((allergy) => allergy.drugId).filter((id): id is string => Boolean(id)),
+  );
+
+  const addDrug = (drug: Drug) => {
+    if (items.some((item) => item.drug.id === drug.id)) {
+      setFormError(`${drug.genericName} is already on this prescription.`);
+      return;
+    }
+    setFormError(null);
+    setItems((current) => [...current, draftFromDrug(drug)]);
   };
 
-  const updateRow = (key: string, patch: Partial<DraftPrescriptionItem>) => {
-    setItems((prev) => prev.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+  const updateItem = (key: string, patch: Partial<DraftItem>) => {
+    setItems((current) => current.map((item) => (item.key === key ? { ...item, ...patch } : item)));
   };
 
-  const addRow = () => {
-    const next = createEmptyItem();
-    setItems((prev) => [...prev, next]);
-    setActiveRowKey(next.key);
+  const removeItem = (key: string) => {
+    setItems((current) => current.filter((item) => item.key !== key));
   };
 
-  const removeRow = (key: string) => {
-    if (items.length <= 1) return;
-    setItems((prev) => prev.filter((row) => row.key !== key));
-  };
+  /** Warnings the doctor must acknowledge before submitting. */
+  const allergyWarnings = items.filter((item) => allergyMatchedDrugIds.has(item.drug.id));
+  const controlledItems = items.filter((item) => item.drug.isControlled);
+  const coldChainItems = items.filter((item) => item.drug.requiresColdChain);
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault();
     setFormError(null);
 
-    if (!pharmacyId) {
-      setFormError('Select a target pharmacy depot.');
-      return;
-    }
-    if (!selectedPatient) {
-      setFormError('Select a patient from the directory before submitting.');
-      return;
-    }
+    if (!pharmacyId) return setFormError('Choose the pharmacy depot that will fill this prescription.');
+    if (!selectedPatient) return setFormError('Choose a patient before submitting.');
+    if (items.length === 0) return setFormError('Add at least one medication.');
 
-    const parsedItems: Array<{
+    const payloadItems: Array<{
       drugId: string;
       dose: string;
       frequency: string;
       quantity: number;
       instructions: string;
     }> = [];
-
-    for (let i = 0; i < items.length; i += 1) {
-      const row = items[i]!;
-      const label = `Item #${i + 1}`;
-      if (!row.drug) {
-        setFormError(`${label}: choose a medication from the drug catalog.`);
-        return;
+    for (const item of items) {
+      const label = item.drug.genericName;
+      if (!item.dose.trim()) return setFormError(`Enter a dose for ${label}.`);
+      if (!item.frequency.trim()) return setFormError(`Enter a frequency for ${label}.`);
+      if (!item.instructions.trim()) {
+        return setFormError(`Enter instructions for ${label}, such as "Take after meals".`);
       }
-      const qty = Number(row.quantity);
-      if (!Number.isInteger(qty) || qty < 1) {
-        setFormError(`${label}: quantity must be a whole number of at least 1.`);
-        return;
+      const quantity = Number(item.quantity);
+      if (!Number.isInteger(quantity) || quantity < 1) {
+        return setFormError(`Quantity for ${label} must be a whole number of at least 1.`);
       }
       if (
-        row.drug.isControlled &&
-        row.drug.maxControlledQuantity !== null &&
-        qty > row.drug.maxControlledQuantity
+        item.drug.isControlled &&
+        item.drug.maxControlledQuantity !== null &&
+        quantity > item.drug.maxControlledQuantity
       ) {
-        setFormError(
-          `${label}: ${row.drug.genericName} is controlled and capped at ${row.drug.maxControlledQuantity} ${row.drug.unit} per prescription.`,
+        return setFormError(
+          `${label} is controlled and capped at ${item.drug.maxControlledQuantity} ${item.drug.unit} per prescription.`,
         );
-        return;
       }
-      if (!row.dose.trim() || !row.frequency.trim() || !row.instructions.trim()) {
-        setFormError(`${label}: enter dose, frequency, and patient instructions.`);
-        return;
-      }
-
-      parsedItems.push({
-        drugId: row.drug.id,
-        dose: row.dose.trim(),
-        frequency: row.frequency.trim(),
-        quantity: qty,
-        instructions: row.instructions.trim(),
+      payloadItems.push({
+        drugId: item.drug.id,
+        dose: item.dose.trim(),
+        frequency: item.frequency.trim(),
+        quantity,
+        instructions: item.instructions.trim(),
       });
     }
 
@@ -165,459 +176,434 @@ export function CreatePrescriptionPage() {
       patientId: selectedPatient.id,
       isCompounded,
       clinicalNotes: clinicalNotes.trim() || undefined,
-      items: parsedItems,
+      items: payloadItems,
     });
   };
+
+  const canSubmit = Boolean(selectedPatient) && items.length > 0 && !createMutation.isPending;
 
   return (
     <AppShell
       title="New prescription"
-      subtitle="Choose the patient, check recorded allergies, then add medications"
+      subtitle="Choose the patient, review allergies, then add medications"
+      actions={
+        <Link to="/doctor" className="text-body text-accent hover:underline">
+          Back to my prescriptions
+        </Link>
+      }
     >
-      <div className="space-y-6">
-        <div>
-          <Link
-            to="/doctor"
-            className="text-sm font-medium text-teal-700 hover:underline dark:text-teal-400"
-          >
-            Back to my prescriptions
-          </Link>
-        </div>
+      <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-6">
+        {formError ? <InlineBanner family="danger">{formError}</InlineBanner> : null}
+        <ErrorAlert error={createMutation.error} />
 
-        <form onSubmit={handleSubmit} className="space-y-6">
-          {formError ? (
-            <div
-              role="alert"
-              className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
-            >
-              {formError}
+        {/* 1. Patient. The allergy panel appears here, before any medication. */}
+        <section aria-labelledby={`${formId}-patient`} className="rounded-panel border border-border bg-surface-panel p-4 sm:p-4">
+          <h2 id={`${formId}-patient`} className="text-section-title text-primary">
+            Patient
+          </h2>
+
+          {selectedPatient ? (
+            <div className="mt-3 space-y-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <p className="text-body font-medium text-primary">{selectedPatient.fullName}</p>
+                  <p className="font-mono text-caption text-secondary">
+                    {selectedPatient.medicalRecordNumber}, born{' '}
+                    {formatRecordDate(selectedPatient.dateOfBirth)}
+                  </p>
+                </div>
+                <Button level="secondary" onClick={() => setSelectedPatient(null)}>
+                  <X aria-hidden="true" className="h-4 w-4" />
+                  Change patient
+                </Button>
+              </div>
+              <AllergyPanel allergies={allergies} />
             </div>
-          ) : null}
-
-          <ErrorAlert error={createMutation.error} />
-
-          {/* Step 1: Pharmacy & Patient */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              1. Pharmacy depot and patient
-            </h2>
-
-            <div className="mt-4 grid gap-5 lg:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="rx-pharmacy"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-                >
-                  Fulfilling pharmacy depot
-                </label>
-                {pharmaciesQuery.isLoading ? (
-                  <p className="mt-2 text-xs text-slate-500">Loading pharmacy depots...</p>
-                ) : (
-                  <select
-                    id="rx-pharmacy"
-                    value={pharmacyId}
-                    onChange={(e) => setPharmacyId(e.target.value)}
-                    className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-[#243636] dark:bg-[#0D1414] dark:text-slate-100"
-                  >
-                    {(pharmaciesQuery.data ?? []).map((ph) => (
-                      <option key={ph.id} value={ph.id}>
-                        {ph.name} ({ph.code}), {ph.location}
-                      </option>
-                    ))}
-                  </select>
+          ) : (
+            <>
+              <FormField label="Find the patient by name or medical record number">
+                {({ controlId }) => (
+                  <div className="relative">
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tertiary"
+                    />
+                    <TextInput
+                      id={controlId}
+                      type="search"
+                      value={patientSearch}
+                      onChange={(event) => setPatientSearch(event.target.value)}
+                      placeholder="For example, Budi or MRN-2026-0001"
+                      className="pl-field-icon"
+                    />
+                  </div>
                 )}
+              </FormField>
 
-                {selectedPatient ? (
-                  <div className="mt-4 rounded-xl border border-teal-200 bg-teal-50/50 p-4 dark:border-teal-800 dark:bg-teal-950/30">
+              <div className="mt-3 max-h-56 divide-y divide-border overflow-y-auto rounded-control border border-border">
+                {patientsQuery.isLoading ? (
+                  <p className="p-3 text-caption text-tertiary">Searching patients</p>
+                ) : patientsQuery.isError ? (
+                  <p className="p-3 text-caption text-danger">Could not load patients. Try again.</p>
+                ) : (patientsQuery.data?.items ?? []).length === 0 ? (
+                  <p className="p-3 text-caption text-tertiary">No patient matches that search.</p>
+                ) : (
+                  (patientsQuery.data?.items ?? []).map((patient) => (
+                    <button
+                      key={patient.id}
+                      type="button"
+                      onClick={() => setSelectedPatient(patient)}
+                      className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-surface-subtle"
+                    >
+                      <span>
+                        <span className="block text-body text-primary">{patient.fullName}</span>
+                        <span className="block font-mono text-caption text-tertiary">
+                          {patient.medicalRecordNumber}
+                        </span>
+                      </span>
+                      {patient.allergies.length > 0 ? (
+                        <StatusBadge family="danger">
+                          {plural(patient.allergies.length, 'allergy', 'allergies')}
+                        </StatusBadge>
+                      ) : null}
+                    </button>
+                  ))
+                )}
+              </div>
+            </>
+          )}
+
+          <div className="mt-4">
+            <FormField label="Pharmacy depot">
+              {({ controlId }) => (
+                <select
+                  id={controlId}
+                  value={pharmacyId}
+                  onChange={(event) => setPharmacyId(event.target.value)}
+                  className="h-9 w-full rounded-control border border-border-strong bg-surface-panel px-3 text-body text-primary"
+                >
+                  {(pharmaciesQuery.data ?? []).map((pharmacy) => (
+                    <option key={pharmacy.id} value={pharmacy.id}>
+                      {pharmacy.name} ({pharmacy.code})
+                    </option>
+                  ))}
+                </select>
+              )}
+            </FormField>
+          </div>
+        </section>
+
+        {/* 2. Medications. */}
+        <section aria-labelledby={`${formId}-items`} className="rounded-panel border border-border bg-surface-panel p-4 sm:p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 id={`${formId}-items`} className="text-section-title text-primary">
+              Medications
+            </h2>
+            <span className="text-caption text-tertiary">
+              {items.length === 0 ? 'None added' : plural(items.length, 'medication')}
+            </span>
+          </div>
+
+          {items.length > 0 ? (
+            <ul className="mt-3 space-y-3">
+              {items.map((item) => {
+                const matchesAllergy = allergyMatchedDrugIds.has(item.drug.id);
+                return (
+                  <li
+                    key={item.key}
+                    className="rounded-control border border-border p-3"
+                  >
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                          {selectedPatient.fullName}
+                      <div className="min-w-0">
+                        <p className="text-body font-medium text-primary">
+                          {item.drug.genericName}{' '}
+                          <span className="font-normal text-secondary">
+                            {DRUG_FORM[item.drug.form]} {item.drug.strength}
+                          </span>
                         </p>
-                        <p className="font-mono text-xs text-slate-600 dark:text-slate-400">
-                          {selectedPatient.medicalRecordNumber}, born{' '}
-                          {selectedPatient.dateOfBirth.slice(0, 10)}
-                        </p>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {item.drug.isControlled ? (
+                            <StatusBadge family="warn">Controlled</StatusBadge>
+                          ) : null}
+                          {item.drug.requiresColdChain ? (
+                            <StatusBadge family="neutral">Cold chain</StatusBadge>
+                          ) : null}
+                        </div>
                       </div>
                       <button
                         type="button"
-                        onClick={() => setSelectedPatient(null)}
-                        className="text-xs font-medium text-teal-700 underline dark:text-teal-400"
+                        onClick={() => removeItem(item.key)}
+                        aria-label={`Remove ${item.drug.genericName}`}
+                        className="rounded-control p-2 text-secondary hover:bg-surface-subtle hover:text-danger"
                       >
-                        Change
+                        <Trash2 aria-hidden="true" className="h-4 w-4" />
                       </button>
                     </div>
 
-                    {selectedPatient.allergies.length > 0 ? (
-                      <div className="mt-3 rounded-lg border border-rose-200 bg-rose-50 p-3 dark:border-rose-900/60 dark:bg-rose-950/40">
-                        <p className="flex items-center gap-1.5 text-xs font-semibold text-rose-800 dark:text-rose-200">
-                          <AlertTriangle className="h-3.5 w-3.5" />
-                          Recorded allergies ({selectedPatient.allergies.length})
-                        </p>
-                        <ul className="mt-1.5 space-y-1 text-xs text-rose-900 dark:text-rose-200">
-                          {selectedPatient.allergies.map((al) => (
-                            <li key={al.id} className="flex flex-wrap items-center gap-2">
-                              <span className="font-semibold">{al.allergen}</span>
-                              <SeverityBadge severity={al.severity} />
-                              {al.reactionNote ? <span>Reaction: {al.reactionNote}</span> : null}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : (
-                      <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-                        No known drug allergies on record.
+                    {matchesAllergy ? (
+                      <p className="mt-2 flex items-start gap-2 rounded-control bg-danger-subtle p-2 text-caption text-danger">
+                        <AlertTriangle aria-hidden="true" className="mt-1 h-3.5 w-3.5 shrink-0" />
+                        This patient has a recorded allergy to this medication. The pharmacist will
+                        need an override reason to dispense it.
                       </p>
-                    )}
-                  </div>
-                ) : null}
-              </div>
+                    ) : null}
 
-              <div>
-                <label
-                  htmlFor="patient-search"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-                >
-                  Search outpatient (MRN or name)
-                </label>
-                <div className="relative mt-1.5">
-                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                  <input
-                    id="patient-search"
-                    type="search"
-                    value={patientSearch}
-                    onChange={(e) => setPatientSearch(e.target.value)}
-                    placeholder="e.g., Budi or MRN-2026-0001"
-                    className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 dark:border-[#243636] dark:bg-[#0D1414] dark:text-slate-100"
-                  />
-                </div>
-
-                <div className="mt-2 max-h-56 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100 dark:border-[#243636] dark:divide-[#1E2E2E]">
-                  {patientsQuery.isLoading ? (
-                    <p className="p-3 text-xs text-slate-500">Searching patients...</p>
-                  ) : (patientsQuery.data?.items ?? []).length === 0 ? (
-                    <p className="p-3 text-xs text-slate-500">No matching patients found.</p>
-                  ) : (
-                    (patientsQuery.data?.items ?? []).map((pt) => {
-                      const isPicked = selectedPatient?.id === pt.id;
-                      return (
-                        <button
-                          key={pt.id}
-                          type="button"
-                          onClick={() => setSelectedPatient(pt)}
-                          className={`flex w-full items-center justify-between px-3 py-2.5 text-left text-sm transition-colors ${
-                            isPicked
-                              ? 'bg-teal-50 dark:bg-teal-950/50'
-                              : 'hover:bg-slate-50 dark:hover:bg-[#1A2828]'
-                          }`}
-                        >
-                          <div>
-                            <p className="font-medium text-slate-900 dark:text-slate-100">
-                              {pt.fullName}
-                            </p>
-                            <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
-                              {pt.medicalRecordNumber}
-                            </p>
-                          </div>
-                          {pt.allergies.length > 0 ? (
-                            <Badge
-                              label={`${pt.allergies.length} ${pt.allergies.length === 1 ? 'allergy' : 'allergies'}`}
-                              variant="rose"
-                            />
-                          ) : null}
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* Step 2: Drug Search + Line Items */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                2. Prescribed medications
-              </h2>
-              <button
-                type="button"
-                onClick={addRow}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-teal-600 px-3 py-1.5 text-xs font-semibold text-teal-700 hover:bg-teal-50 dark:border-teal-500 dark:text-teal-300 dark:hover:bg-teal-950/40"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add medication item
-              </button>
-            </div>
-
-            <div className="mt-4 grid gap-6 lg:grid-cols-12">
-              {/* Drug catalog selector */}
-              <div className="lg:col-span-5">
-                <label
-                  htmlFor="drug-search"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-                >
-                  Search formulary (assigns to selected row)
-                </label>
-                <div className="relative mt-1.5">
-                  <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-                  <input
-                    id="drug-search"
-                    type="search"
-                    value={drugSearch}
-                    onChange={(e) => setDrugSearch(e.target.value)}
-                    placeholder="Generic name, SKU, or class..."
-                    className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-3 text-sm text-slate-900 dark:border-[#243636] dark:bg-[#0D1414] dark:text-slate-100"
-                  />
-                </div>
-                <div className="mt-2 max-h-72 overflow-y-auto rounded-lg border border-slate-200 divide-y divide-slate-100 dark:border-[#243636] dark:divide-[#1E2E2E]">
-                  {drugsQuery.isLoading ? (
-                    <LoadingState label="Searching formulary..." />
-                  ) : (drugsQuery.data?.items ?? []).length === 0 ? (
-                    <p className="p-3 text-xs text-slate-500">No formulary matches.</p>
-                  ) : (
-                    (drugsQuery.data?.items ?? []).map((drug) => {
-                      const matchesPatientAllergy = selectedPatient?.allergies.some(
-                        (a) => a.drugId === drug.id,
-                      );
-                      return (
-                        <button
-                          key={drug.id}
-                          type="button"
-                          onClick={() => assignDrugToActiveRow(drug)}
-                          className="flex w-full items-start justify-between gap-2 px-3 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-[#1A2828]"
-                        >
-                          <div>
-                            <p className="text-sm font-medium text-slate-900 dark:text-slate-100">
-                              {drug.genericName}
-                            </p>
-                            <p className="text-xs text-slate-600 dark:text-slate-400">
-                              {drug.form}, {drug.strength} ({drug.unit})
-                            </p>
-                            <div className="mt-1 flex flex-wrap gap-1">
-                              {drug.isControlled ? (
-                                <Badge
-                                  label={`Controlled${drug.maxControlledQuantity ? ` (max ${drug.maxControlledQuantity})` : ''}`}
-                                  variant="amber"
-                                />
-                              ) : null}
-                              {drug.requiresColdChain ? (
-                                <Badge label="Cold chain" variant="sky" />
-                              ) : null}
-                              {matchesPatientAllergy ? (
-                                <Badge label="Patient allergic" variant="rose" />
-                              ) : null}
-                            </div>
-                          </div>
-                          <span className="shrink-0 font-mono text-[11px] text-slate-500">
-                            {drug.sku}
-                          </span>
-                        </button>
-                      );
-                    })
-                  )}
-                </div>
-              </div>
-
-              {/* Prescription items list */}
-              <div className="space-y-4 lg:col-span-7">
-                {items.map((row, index) => {
-                  const isFocusedRow =
-                    activeRowKey === row.key || (!activeRowKey && index === items.length - 1);
-                  const allergyMatch =
-                    row.drug && selectedPatient?.allergies.find((a) => a.drugId === row.drug?.id);
-
-                  return (
-                    <div
-                      key={row.key}
-                      onClick={() => setActiveRowKey(row.key)}
-                      className={`rounded-xl border p-4 transition-colors ${
-                        isFocusedRow
-                          ? 'border-teal-500 bg-teal-50/20 dark:border-teal-600 dark:bg-teal-950/20'
-                          : 'border-slate-200 dark:border-[#243636]'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <p className="text-xs font-semibold text-slate-500 dark:text-slate-400">
-                            Item #{index + 1}
-                          </p>
-                          {row.drug ? (
-                            <p className="mt-0.5 text-sm font-semibold text-slate-900 dark:text-white">
-                              {row.drug.genericName}, {row.drug.form} {row.drug.strength}
-                            </p>
-                          ) : (
-                            <p className="mt-0.5 text-sm text-slate-500">
-                              Click a medication on the left to assign it to this item
-                            </p>
-                          )}
-                        </div>
-                        {items.length > 1 ? (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              removeRow(row.key);
-                            }}
-                            aria-label={`Remove item ${index + 1}`}
-                            className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/40"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        ) : null}
-                      </div>
-
-                      {allergyMatch ? (
-                        <div className="mt-2 flex items-center gap-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:bg-rose-950/50 dark:text-rose-200">
-                          <ShieldAlert className="h-4 w-4 shrink-0" />
-                          <span>
-                            Warning: patient has a recorded {allergyMatch.severity.toLowerCase()}{' '}
-                            allergy to {allergyMatch.allergen}. Verification will require an
-                            override.
-                          </span>
-                        </div>
-                      ) : null}
-
-                      <div className="mt-3 grid gap-3 sm:grid-cols-3">
-                        <div>
-                          <label
-                            htmlFor={`dose-${row.key}`}
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-                          >
-                            Dose
-                          </label>
-                          <input
-                            id={`dose-${row.key}`}
-                            type="text"
-                            value={row.dose}
-                            onChange={(e) => updateRow(row.key, { dose: e.target.value })}
+                    <div className="mt-2 grid gap-2 sm:grid-cols-3">
+                      <FormField label="Dose">
+                        {({ controlId }) => (
+                          <TextInput
+                            id={controlId}
+                            value={item.dose}
+                            onChange={(event) => updateItem(item.key, { dose: event.target.value })}
                             placeholder="500 mg"
-                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-[#243636] dark:bg-[#0D1414]"
                           />
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor={`freq-${row.key}`}
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-                          >
-                            Frequency
-                          </label>
-                          <input
-                            id={`freq-${row.key}`}
-                            type="text"
-                            value={row.frequency}
-                            onChange={(e) => updateRow(row.key, { frequency: e.target.value })}
-                            placeholder="3x daily"
-                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-[#243636] dark:bg-[#0D1414]"
+                        )}
+                      </FormField>
+                      <FormField label="Frequency">
+                        {({ controlId }) => (
+                          <TextInput
+                            id={controlId}
+                            value={item.frequency}
+                            onChange={(event) =>
+                              updateItem(item.key, { frequency: event.target.value })
+                            }
+                            placeholder="Three times daily"
                           />
-                        </div>
-
-                        <div>
-                          <label
-                            htmlFor={`qty-${row.key}`}
-                            className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-                          >
-                            Quantity {row.drug ? `(${row.drug.unit})` : ''}
-                          </label>
-                          <input
-                            id={`qty-${row.key}`}
+                        )}
+                      </FormField>
+                      <FormField label={`Quantity (${item.drug.unit})`}>
+                        {({ controlId }) => (
+                          <TextInput
+                            id={controlId}
                             type="number"
                             min={1}
                             max={
-                              row.drug?.isControlled && row.drug.maxControlledQuantity
-                                ? row.drug.maxControlledQuantity
+                              item.drug.isControlled && item.drug.maxControlledQuantity
+                                ? item.drug.maxControlledQuantity
                                 : undefined
                             }
-                            value={row.quantity}
-                            onChange={(e) => updateRow(row.key, { quantity: e.target.value })}
-                            className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-mono text-sm dark:border-[#243636] dark:bg-[#0D1414]"
+                            value={item.quantity}
+                            onChange={(event) =>
+                              updateItem(item.key, { quantity: event.target.value })
+                            }
+                            className="tabular-nums"
                           />
-                        </div>
-                      </div>
-
-                      <div className="mt-3">
-                        <label
-                          htmlFor={`instr-${row.key}`}
-                          className="block text-xs font-medium text-slate-700 dark:text-slate-300"
-                        >
-                          Patient instructions
-                        </label>
-                        <input
-                          id={`instr-${row.key}`}
-                          type="text"
-                          value={row.instructions}
-                          onChange={(e) => updateRow(row.key, { instructions: e.target.value })}
-                          placeholder="Take after meals for 5 days"
-                          className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm dark:border-[#243636] dark:bg-[#0D1414]"
-                        />
-                      </div>
+                        )}
+                      </FormField>
                     </div>
+
+                    <div className="mt-2">
+                      <FormField label="Instructions for the patient">
+                        {({ controlId }) => (
+                          <TextInput
+                            id={controlId}
+                            value={item.instructions}
+                            onChange={(event) =>
+                              updateItem(item.key, { instructions: event.target.value })
+                            }
+                            placeholder="Take after meals for 5 days"
+                          />
+                        )}
+                      </FormField>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <div className="mt-3">
+              <EmptyState
+                title="No medications yet"
+                description="Search the formulary below and add the first medication."
+              />
+            </div>
+          )}
+
+          <div className="mt-4 border-t border-border pt-4">
+            <FormField label="Add a medication from the formulary">
+              {({ controlId }) => (
+                <div className="relative">
+                  <Search
+                    aria-hidden="true"
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-tertiary"
+                  />
+                  <TextInput
+                    id={controlId}
+                    type="search"
+                    value={drugSearch}
+                    onChange={(event) => setDrugSearch(event.target.value)}
+                    placeholder="Generic name or drug class"
+                    className="pl-field-icon"
+                  />
+                </div>
+              )}
+            </FormField>
+
+            <div className="mt-2 max-h-64 divide-y divide-border overflow-y-auto rounded-control border border-border">
+              {drugsQuery.isLoading ? (
+                <p className="p-3 text-caption text-tertiary">Searching the formulary</p>
+              ) : drugsQuery.isError ? (
+                <p className="p-3 text-caption text-danger">Could not load the formulary. Try again.</p>
+              ) : (drugsQuery.data?.items ?? []).length === 0 ? (
+                <p className="p-3 text-caption text-tertiary">No medication matches that search.</p>
+              ) : (
+                (drugsQuery.data?.items ?? []).map((drug) => {
+                  const added = items.some((item) => item.drug.id === drug.id);
+                  const allergyMatch =
+                    selectedPatient?.allergies.some((allergy) => allergy.drugId === drug.id) ?? false;
+                  return (
+                    <button
+                      key={drug.id}
+                      type="button"
+                      onClick={() => addDrug(drug)}
+                      disabled={added}
+                      className="flex min-h-[44px] w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-surface-subtle disabled:opacity-50"
+                    >
+                      <span className="min-w-0">
+                        <span className="block text-body text-primary">
+                          {drug.genericName}{' '}
+                          <span className="text-secondary">
+                            {DRUG_FORM[drug.form]} {drug.strength}
+                          </span>
+                        </span>
+                        <span className="mt-1 flex flex-wrap items-center gap-1">
+                          {drug.isControlled ? (
+                            <StatusBadge family="warn">Controlled</StatusBadge>
+                          ) : null}
+                          {drug.requiresColdChain ? (
+                            <StatusBadge family="neutral">Cold chain</StatusBadge>
+                          ) : null}
+                          {allergyMatch ? <StatusBadge family="danger">Allergy</StatusBadge> : null}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-caption text-secondary">
+                        {added ? 'Added' : 'Add'}
+                      </span>
+                    </button>
                   );
-                })}
-              </div>
+                })
+              )}
             </div>
-          </section>
+          </div>
+        </section>
 
-          {/* Step 3: Compounding & Notes */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              3. Preparation and clinical notes
-            </h2>
+        {/* 3. Preparation and notes. */}
+        <section aria-labelledby={`${formId}-notes`} className="rounded-panel border border-border bg-surface-panel p-4 sm:p-4">
+          <h2 id={`${formId}-notes`} className="text-section-title text-primary">
+            Preparation and notes
+          </h2>
 
-            <div className="mt-4 space-y-4">
-              <label className="flex items-start gap-2.5 text-sm text-slate-800 dark:text-slate-200">
-                <input
-                  type="checkbox"
-                  checked={isCompounded}
-                  onChange={(e) => setIsCompounded(e.target.checked)}
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 text-teal-600 focus:ring-teal-600"
-                />
-                <span>
-                  <span className="font-medium">Compounded prescription (Racikan)</span>
-                  <span className="block text-xs text-slate-500 dark:text-slate-400">
-                    Sets service-time SLA target to 60 minutes (default 30 minutes for
-                    non-compounded).
-                  </span>
-                </span>
-              </label>
+          <label className="mt-3 flex min-h-[44px] items-start gap-3 py-1 text-body text-primary">
+            <input
+              type="checkbox"
+              checked={isCompounded}
+              onChange={(event) => setIsCompounded(event.target.checked)}
+              className="mt-1 h-4 w-4 rounded border-border-strong"
+            />
+            <span>
+              Compounded preparation (racikan)
+              <span className="block text-caption text-tertiary">
+                Gives the pharmacy a 60 min target instead of 30 min.
+              </span>
+            </span>
+          </label>
 
-              <div>
-                <label
-                  htmlFor="rx-notes"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-                >
-                  Clinical notes (optional)
-                </label>
+          <div className="mt-2">
+            <FormField label="Clinical notes for the pharmacist (optional)">
+              {({ controlId }) => (
                 <textarea
-                  id="rx-notes"
-                  rows={2}
+                  id={controlId}
+                  rows={3}
                   value={clinicalNotes}
-                  onChange={(e) => setClinicalNotes(e.target.value)}
-                  placeholder="Optional outpatient assessment notes for the verifying pharmacist"
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-[#243636] dark:bg-[#0D1414]"
+                  onChange={(event) => setClinicalNotes(event.target.value)}
+                  placeholder="Anything the verifying pharmacist should know about this patient"
+                  className="w-full rounded-control border border-border-strong bg-surface-panel px-3 py-2 text-body text-primary placeholder:text-tertiary"
                 />
-              </div>
-            </div>
+              )}
+            </FormField>
+          </div>
+        </section>
 
-            <div className="mt-5 flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-[#1E2E2E]">
-              <Link
-                to="/doctor"
-                className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-[#243636] dark:text-slate-300"
-              >
-                Cancel
-              </Link>
-              <button
-                type="submit"
-                disabled={createMutation.isPending}
-                className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
-              >
-                {createMutation.isPending ? 'Submitting...' : 'Submit e-prescription'}
-              </button>
+        {/* 4. Review before submit. Warnings sit above the button, never after it. */}
+        <section aria-labelledby={`${formId}-review`} className="rounded-panel border border-border bg-surface-panel p-4 sm:p-4">
+          <h2 id={`${formId}-review`} className="text-section-title text-primary">
+            Before you submit
+          </h2>
+
+          <ul className="mt-3 space-y-2 text-body">
+            <li className="flex items-start gap-2 text-secondary">
+              <span className="font-medium text-primary">Patient:</span>
+              {selectedPatient ? (
+                <span>
+                  {selectedPatient.fullName} ({selectedPatient.medicalRecordNumber})
+                </span>
+              ) : (
+                <span className="text-danger">None chosen</span>
+              )}
+            </li>
+            <li className="flex items-start gap-2 text-secondary">
+              <span className="font-medium text-primary">Medications:</span>
+              {items.length === 0 ? (
+                <span className="text-danger">None added</span>
+              ) : (
+                <span>{items.map((item) => item.drug.genericName).join(', ')}</span>
+              )}
+            </li>
+          </ul>
+
+          {allergyWarnings.length > 0 ? (
+            <div className="mt-3">
+              <InlineBanner family="danger">
+                {allergyWarnings.length === 1
+                  ? `This patient has a recorded allergy to ${allergyWarnings[0]!.drug.genericName}. The pharmacist will need an override reason.`
+                  : `${allergyWarnings.length} medications conflict with a recorded allergy: ${allergyWarnings
+                      .map((item) => item.drug.genericName)
+                      .join(', ')}. The pharmacist will need an override reason.`}
+              </InlineBanner>
             </div>
-          </section>
-        </form>
-      </div>
+          ) : null}
+
+          {controlledItems.length > 0 ? (
+            <div className="mt-2">
+              <InlineBanner family="warn">
+                This prescription contains a controlled drug. A second pharmacist must approve it
+                before dispensing.
+              </InlineBanner>
+            </div>
+          ) : null}
+
+          {coldChainItems.length > 0 ? (
+            <p className="mt-2 text-caption text-secondary">
+              Cold chain: {coldChainItems.map((item) => item.drug.genericName).join(', ')} must stay
+              between 2 and 8 C. The pharmacy will keep it refrigerated until collection.
+            </p>
+          ) : null}
+
+          <div className="mt-4 flex flex-col-reverse gap-2 border-t border-border pt-4 sm:flex-row sm:justify-end">
+            <Link
+              to="/doctor"
+              className="inline-flex h-11 items-center justify-center rounded-control border border-border-strong px-4 text-body text-primary hover:bg-surface-subtle sm:h-9"
+            >
+              Cancel
+            </Link>
+            <Button
+              type="submit"
+              level="primary"
+              size="touch"
+              loading={createMutation.isPending}
+              loadingLabel="Sending to pharmacy"
+              disabled={!canSubmit}
+            >
+              Send prescription to pharmacy
+            </Button>
+          </div>
+          {!canSubmit ? (
+            <p className="mt-2 text-caption text-tertiary">
+              Choose a patient and add at least one medication to send this prescription.
+            </p>
+          ) : null}
+        </section>
+      </form>
     </AppShell>
   );
 }

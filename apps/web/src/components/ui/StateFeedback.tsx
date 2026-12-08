@@ -1,4 +1,4 @@
-import { Check, CircleAlert, Loader2 } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { getFriendlyErrorMessage } from '../../api/error-messages';
 import { InlineBanner } from './InlineBanner';
@@ -30,7 +30,7 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center gap-2 rounded-panel border border-border bg-surface-panel px-6 py-10 text-center">
+    <div className="flex flex-col items-center gap-2 rounded-panel border border-border bg-surface-panel px-6 py-8 text-center">
       <h3 className="text-emphasis text-primary">{title}</h3>
       <p className="max-w-md text-body text-secondary">{description}</p>
       {action ? <div className="mt-2">{action}</div> : null}
@@ -50,7 +50,7 @@ export function ErrorAlert({ error, onRetry }: { error: unknown; onRetry?: () =>
           <button
             type="button"
             onClick={onRetry}
-            className="rounded-control border border-danger px-2.5 py-1 text-caption font-medium text-danger hover:bg-danger-subtle"
+            className="rounded-control border border-danger px-3 py-1 text-caption font-medium text-danger hover:bg-danger-subtle"
           >
             Try again
           </button>
@@ -97,6 +97,3 @@ export function SuccessBanner({
     </div>
   );
 }
-
-/** Kept for the screens that still import it; the icon is not part of the copy. */
-export const ErrorIcon = CircleAlert;

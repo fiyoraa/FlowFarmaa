@@ -43,15 +43,25 @@ export default {
         warn: 'var(--warn)',
         danger: 'var(--danger)',
       },
-      // `border-strong` names a width in Tailwind, so the control outline token is
-      // `outline-strong` and the panel hairline is `border-border`. Both are
-      // documented in docs/design-system.md section 3.
+      // The panel hairline is `border-border` and the control outline is
+      // `border-border-strong`, so the colour keys are named `border` and
+      // `border.strong`. Bare `border` still resolves to the hairline.
       borderColor: {
+        DEFAULT: 'var(--border)',
+        border: {
+          DEFAULT: 'var(--border)',
+          strong: 'var(--border-strong)',
+        },
+      },
+      divideColor: {
         DEFAULT: 'var(--border)',
       },
       outlineColor: {
         accent: 'var(--accent)',
-        strong: 'var(--border-strong)',
+        border: {
+          DEFAULT: 'var(--border)',
+          strong: 'var(--border-strong)',
+        },
       },
       fontSize: {
         'page-title': ['24px', { lineHeight: '32px', fontWeight: '600' }],
@@ -61,6 +71,12 @@ export default {
         emphasis: ['14px', { lineHeight: '20px', fontWeight: '600' }],
         caption: ['12px', { lineHeight: '16px' }],
         figure: ['28px', { lineHeight: '32px', fontWeight: '600' }],
+      },
+      padding: {
+        // Room for a 16 px leading icon inside an input. It is a control
+        // measurement, not a spacing step, so it is named rather than taken
+        // from the spacing scale.
+        'field-icon': '36px',
       },
       borderRadius: {
         control: '4px',

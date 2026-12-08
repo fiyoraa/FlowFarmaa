@@ -1,14 +1,7 @@
-import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
-import { titleForPath } from '../../lib/page-titles';
+import { useRoutePageTitle } from './usePageTitle';
 
-/** Keeps the browser tab in step with the route. */
+/** Keeps the browser tab in step with the route. Mounted once, in App. */
 export function RouteTitle() {
-  const { pathname } = useLocation();
-
-  useEffect(() => {
-    document.title = titleForPath(pathname);
-  }, [pathname]);
-
+  useRoutePageTitle();
   return null;
 }

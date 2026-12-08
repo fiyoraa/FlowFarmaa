@@ -1,55 +1,49 @@
 import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  PackageCheck,
-  ShieldAlert,
-  ShieldCheck,
-  XCircle,
-} from 'lucide-react';
+import { ArrowLeft, Check, CircleAlert, OctagonAlert, PackageCheck, ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { inventoryApi, prescriptionsApi } from '../../api/endpoints';
 import type { Batch } from '../../api/types';
 import { AppShell } from '../../components/layout/AppShell';
-import { Modal } from '../../components/ui/Modal';
+import { Button } from '../../components/ui/Button';
+import { DataTable, TBody, Td, Th, THead, Tr } from '../../components/ui/DataTable';
+import { Dialog } from '../../components/ui/Dialog';
+import { InlineBanner } from '../../components/ui/InlineBanner';
+import { SlaIndicator } from '../../components/ui/SlaIndicator';
 import { ErrorAlert, LoadingState, SuccessBanner } from '../../components/ui/StateFeedback';
-import { Badge, PrescriptionStatusBadge, SeverityBadge } from '../../components/ui/StatusBadge';
+import { StatusBadge } from '../../components/ui/StatusBadge';
 import { useAuth } from '../../contexts/AuthContext';
+import { usePageTitle } from '../../components/routing/usePageTitle';
+import { formatClock, formatRecordDate } from '../../lib/format';
+import { PRESCRIPTION_STATUS, RESERVATION_STATUS, plural } from '../../lib/labels';
 
-interface ProjectedBatchAllocation {
+interface Allocation {
   batchId: string;
   batchNumber: string;
   expiryDate: string;
   takeQuantity: number;
-  availableQuantity: number;
 }
 
-function projectFefoAllocation(
-  batches: Batch[],
-  requestedQuantity: number,
-  minShelfLifeDays: number = 30,
-): { allocations: ProjectedBatchAllocation[]; shortfall: number } {
+/** The first-expiring batches the service would reserve, shown before verifying. */
+function projectFefo(batches: Batch[], requested: number): { allocations: Allocation[]; shortfall: number } {
   const cutoff = new Date();
   cutoff.setUTCHours(0, 0, 0, 0);
-  cutoff.setUTCDate(cutoff.getUTCDate() + minShelfLifeDays);
+  cutoff.setUTCDate(cutoff.getUTCDate() + 30);
 
   const eligible = [...batches]
     .filter(
-      (b) =>
-        b.status === 'AVAILABLE' &&
-        b.availableQuantity > 0 &&
-        new Date(b.expiryDate).getTime() >= cutoff.getTime(),
+      (batch) =>
+        batch.status === 'AVAILABLE' &&
+        batch.availableQuantity > 0 &&
+        new Date(batch.expiryDate).getTime() >= cutoff.getTime(),
     )
     .sort((a, b) => {
       const diff = new Date(a.expiryDate).getTime() - new Date(b.expiryDate).getTime();
       return diff !== 0 ? diff : a.id.localeCompare(b.id);
     });
 
-  let remaining = requestedQuantity;
-  const allocations: ProjectedBatchAllocation[] = [];
-
+  let remaining = requested;
+  const allocations: Allocation[] = [];
   for (const batch of eligible) {
     if (remaining <= 0) break;
     const take = Math.min(remaining, batch.availableQuantity);
@@ -58,12 +52,34 @@ function projectFefoAllocation(
       batchNumber: batch.batchNumber,
       expiryDate: batch.expiryDate.slice(0, 10),
       takeQuantity: take,
-      availableQuantity: batch.availableQuantity,
     });
     remaining -= take;
   }
-
   return { allocations, shortfall: remaining };
+}
+
+function ReadinessRow({
+  ok,
+  label,
+  detail,
+}: {
+  ok: boolean;
+  label: string;
+  detail: string;
+}) {
+  return (
+    <li className="flex items-start gap-2 py-2">
+      {ok ? (
+        <Check aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-ok" />
+      ) : (
+        <OctagonAlert aria-hidden="true" className="mt-1 h-4 w-4 shrink-0 text-danger" />
+      )}
+      <span>
+        <span className="block text-body text-primary">{label}</span>
+        <span className="block text-caption text-secondary">{detail}</span>
+      </span>
+    </li>
+  );
 }
 
 export function PrescriptionDetailPage() {
@@ -72,10 +88,10 @@ export function PrescriptionDetailPage() {
   const queryClient = useQueryClient();
 
   const [overrideReason, setOverrideReason] = useState('');
-  const [overrideValidationError, setOverrideValidationError] = useState<string | null>(null);
+  const [overrideError, setOverrideError] = useState<string | null>(null);
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
-  const [bannerMessage, setBannerMessage] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<string | null>(null);
 
   const rxQuery = useQuery({
     queryKey: ['prescription', id],
@@ -84,6 +100,8 @@ export function PrescriptionDetailPage() {
   });
 
   const rx = rxQuery.data;
+  usePageTitle(rx ? `Prescription ${rx.prescriptionNumber}` : null);
+
   const needsVerification = rx?.status === 'SUBMITTED' || rx?.status === 'NEEDS_ATTENTION';
 
   const safetyQuery = useQuery({
@@ -92,428 +110,359 @@ export function PrescriptionDetailPage() {
     enabled: Boolean(id) && Boolean(needsVerification),
   });
 
-  const uniqueDrugIds = useMemo(
+  const drugIds = useMemo(
     () => (rx ? [...new Set(rx.items.map((item) => item.drugId))] : []),
     [rx],
   );
 
-  const batchPreviewQueries = useQueries({
-    queries: uniqueDrugIds.map((drugId) => ({
+  const batchQueries = useQueries({
+    queries: drugIds.map((drugId) => ({
       queryKey: ['inventory', 'batches', 'fefo-preview', drugId],
       queryFn: () => inventoryApi.listBatches({ drugId, status: 'AVAILABLE', limit: 50 }),
       enabled: Boolean(needsVerification),
     })),
   });
 
-  const batchesByDrugId = useMemo(() => {
+  const batchesByDrug = useMemo(() => {
     const map = new Map<string, Batch[]>();
-    uniqueDrugIds.forEach((drugId, index) => {
-      const items = batchPreviewQueries[index]?.data?.items ?? [];
-      map.set(drugId, items);
+    drugIds.forEach((drugId, index) => {
+      map.set(drugId, batchQueries[index]?.data?.items ?? []);
     });
     return map;
-  }, [uniqueDrugIds, batchPreviewQueries]);
+  }, [drugIds, batchQueries]);
 
-  const refreshPrescription = () => {
+  const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['prescription', id] });
     void queryClient.invalidateQueries({ queryKey: ['pharmacist', 'queue'] });
     void queryClient.invalidateQueries({ queryKey: ['inventory'] });
   };
 
-  const verifyMutation = useMutation({
+  const verify = useMutation({
     mutationFn: (reason?: string) =>
       prescriptionsApi.verify(id!, reason ? { overrideReason: reason } : {}),
     onSuccess: () => {
-      setOverrideValidationError(null);
-      setBannerMessage('Prescription verified and stock reserved using FEFO.');
-      refreshPrescription();
+      setOverrideError(null);
+      setConfirmation('Prescription verified and stock reserved.');
+      refresh();
     },
   });
 
-  const rejectMutation = useMutation({
+  const reject = useMutation({
     mutationFn: (reason: string) => prescriptionsApi.reject(id!, { reason }),
     onSuccess: () => {
       setRejectOpen(false);
       setRejectReason('');
-      setBannerMessage('Prescription has been rejected.');
-      refreshPrescription();
+      setConfirmation('Prescription rejected. The doctor can see the reason.');
+      refresh();
     },
   });
 
-  const prepareMutation = useMutation({
+  const prepare = useMutation({
     mutationFn: () => prescriptionsApi.prepare(id!),
     onSuccess: () => {
-      setBannerMessage('Prescription moved to Preparing.');
-      refreshPrescription();
+      setConfirmation('Prescription moved to preparing.');
+      refresh();
     },
   });
 
-  const readyMutation = useMutation({
+  const markReady = useMutation({
     mutationFn: () => prescriptionsApi.ready(id!),
     onSuccess: () => {
-      setBannerMessage('Prescription is now Ready for patient pickup booking.');
-      refreshPrescription();
+      setConfirmation('Prescription is ready for pickup. The patient can choose a time.');
+      refresh();
     },
   });
 
-  const approveControlledMutation = useMutation({
+  const approveControlled = useMutation({
     mutationFn: () => prescriptionsApi.approveControlled(id!),
     onSuccess: () => {
-      setBannerMessage('Second-pharmacist controlled drug approval recorded.');
-      refreshPrescription();
+      setConfirmation('Second-pharmacist approval recorded.');
+      refresh();
     },
   });
 
-  const dispenseMutation = useMutation({
+  const dispense = useMutation({
     mutationFn: () => prescriptionsApi.dispense(id!),
     onSuccess: () => {
-      setBannerMessage('Medication dispensed and batch inventory deducted.');
-      refreshPrescription();
+      setConfirmation('Medication dispensed and stock deducted.');
+      refresh();
     },
   });
 
-  const activeActionError =
-    verifyMutation.error ||
-    rejectMutation.error ||
-    prepareMutation.error ||
-    readyMutation.error ||
-    approveControlledMutation.error ||
-    dispenseMutation.error;
+  const actionError =
+    verify.error ||
+    reject.error ||
+    prepare.error ||
+    markReady.error ||
+    approveControlled.error ||
+    dispense.error;
 
   if (rxQuery.isLoading) {
     return (
-      <AppShell title="Prescription Review">
-        <LoadingState label="Loading prescription details..." />
+      <AppShell title="Prescription">
+        <LoadingState label="Loading prescription" />
       </AppShell>
     );
   }
 
   if (rxQuery.isError || !rx) {
     return (
-      <AppShell title="Prescription Review">
+      <AppShell title="Prescription">
         <ErrorAlert error={rxQuery.error} onRetry={() => void rxQuery.refetch()} />
       </AppShell>
     );
   }
 
   const safety = safetyQuery.data;
-  const hasControlledItems = rx.items.some((item) => item.isControlled);
-  const canDispenseControlled = !hasControlledItems || Boolean(rx.controlledApprovedById);
-  const isSamePharmacistAsVerifier = Boolean(
-    user && rx.verifiedById && user.id === rx.verifiedById,
+  const hasControlled = rx.items.some((item) => item.isControlled);
+  const secondApprovalDone = Boolean(rx.controlledApprovedById);
+  const isSameApprover = Boolean(user && rx.verifiedById && user.id === rx.verifiedById);
+  const canDispense = !hasControlled || secondApprovalDone;
+  const elapsedMinutes = Math.max(
+    0,
+    Math.round((Date.now() - new Date(rx.submittedAt).getTime()) / 60_000),
   );
+  const targetMinutes = rx.serviceTime?.targetMinutes ?? (rx.isCompounded ? 60 : 30);
+  const blocked = Boolean(safety?.requiresOverride);
+  const stockShort = safety?.stockChecks.some((check) => !check.hasSufficientStock) ?? false;
 
   const handleVerify = () => {
-    setOverrideValidationError(null);
-    if (safety?.requiresOverride && overrideReason.trim().length < 3) {
-      setOverrideValidationError(
-        'Allergy conflicts or MAJOR interactions require a documented override reason before verifying.',
-      );
+    setOverrideError(null);
+    if (blocked && overrideReason.trim().length < 3) {
+      setOverrideError('Record why this safety warning is being overridden. It goes into the audit log.');
       return;
     }
-    verifyMutation.mutate(overrideReason.trim() || undefined);
+    verify.mutate(overrideReason.trim() || undefined);
   };
 
   return (
     <AppShell
       title={`Prescription ${rx.prescriptionNumber}`}
-      subtitle={rx.patientName ? `${rx.patientName}${rx.patientMrn ? `, ${rx.patientMrn}` : ''}` : 'Outpatient prescription'}
+      subtitle={
+        rx.patientName
+          ? `${rx.patientName}${rx.patientMrn ? `, ${rx.patientMrn}` : ''}. Submitted ${formatRecordDate(rx.submittedAt)} at ${formatClock(rx.submittedAt)}.`
+          : undefined
+      }
+      actions={
+        <Link
+          to="/pharmacist"
+          className="inline-flex items-center gap-2 text-body text-accent hover:underline"
+        >
+          <ArrowLeft aria-hidden="true" className="h-4 w-4" />
+          Back to queue
+        </Link>
+      }
     >
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Link
-            to="/pharmacist"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-700 hover:underline dark:text-teal-400"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            Back to queue board
-          </Link>
-          <div className="flex flex-wrap items-center gap-2">
-            <PrescriptionStatusBadge status={rx.status} />
-            {rx.isCompounded ? <Badge label="Compounded (60m SLA)" variant="amber" /> : null}
-            {hasControlledItems ? <Badge label="Contains Controlled Drug" variant="rose" /> : null}
-          </div>
+      <div className="mx-auto max-w-3xl space-y-4">
+        <SuccessBanner message={confirmation} onDismiss={() => setConfirmation(null)} />
+        <ErrorAlert error={actionError} />
+
+        <div className="flex flex-wrap items-center gap-2">
+          <StatusBadge family={PRESCRIPTION_STATUS[rx.status].family}>
+            {PRESCRIPTION_STATUS[rx.status].label}
+          </StatusBadge>
+          {hasControlled ? <StatusBadge family="warn">Controlled</StatusBadge> : null}
+          {rx.isCompounded ? <StatusBadge family="neutral">Compounded (racikan)</StatusBadge> : null}
+          <span className="ml-auto">
+            <SlaIndicator elapsedMinutes={elapsedMinutes} targetMinutes={targetMinutes} />
+          </span>
         </div>
 
-        <SuccessBanner message={bannerMessage} onDismiss={() => setBannerMessage(null)} />
-        <ErrorAlert error={activeActionError} />
-
         {rx.status === 'NEEDS_ATTENTION' ? (
-          <div
-            role="alert"
-            className="rounded-xl border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
-          >
-            <p className="font-semibold">Prescription requires re-verification</p>
-            <p className="mt-1">
-              Stock from a quarantined refrigerator could not be re-allocated automatically. Review
-              batch availability below and re-verify once replacement stock is available.
-            </p>
-          </div>
+          <InlineBanner family="danger">
+            Cold-chain stock for this prescription could not be replaced automatically. Check batch
+            availability below, then verify again.
+          </InlineBanner>
         ) : null}
 
-        {/* Clinical Summary & Service Time */}
-        <section className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            <p className="text-xs text-slate-500 dark:text-slate-400">Submitted</p>
-            <p className="mt-1 text-sm font-medium">{new Date(rx.submittedAt).toLocaleString()}</p>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            <p className="text-xs text-slate-500 dark:text-slate-400">Valid until</p>
-            <p className="mt-1 text-sm font-medium">{new Date(rx.expiresAt).toLocaleString()}</p>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            <p className="text-xs text-slate-500 dark:text-slate-400">Service-time SLA</p>
-            <p className="mt-1 text-sm font-medium">
-              {rx.serviceTime ? (
-                <>
-                  Target {rx.serviceTime.targetMinutes} min
-                  {rx.serviceTime.waitingMinutes !== null
-                    ? `. Completed in ${rx.serviceTime.waitingMinutes} min`
-                    : '. In progress'}
-                </>
-              ) : (
-                'Standard outpatient SLA'
-              )}
-            </p>
-          </div>
-        </section>
-
-        {/* Safety Check & FEFO Allocation Preview (when SUBMITTED or NEEDS_ATTENTION) */}
-        {needsVerification ? (
-          <section className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="h-5 w-5 text-teal-600 dark:text-teal-400" />
-              <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                Safety verification and FEFO batch preview
-              </h2>
-            </div>
-
-            {safetyQuery.isLoading ? (
-              <LoadingState label="Running allergy, interaction, and FEFO stock checks..." />
-            ) : safetyQuery.isError ? (
-              <ErrorAlert error={safetyQuery.error} onRetry={() => void safetyQuery.refetch()} />
-            ) : safety ? (
-              <div className="space-y-4">
-                {/* Allergy conflicts */}
-                {safety.allergyConflicts.length > 0 ? (
-                  <div className="rounded-xl border border-rose-300 bg-rose-50 p-4 dark:border-rose-900/60 dark:bg-rose-950/40">
-                    <h3 className="flex items-center gap-2 text-sm font-semibold text-rose-900 dark:text-rose-200">
-                      <ShieldAlert className="h-4 w-4 text-rose-600" />
-                      Allergy conflicts detected ({safety.allergyConflicts.length}). Override
-                      required.
-                    </h3>
-                    <ul className="mt-2 space-y-1.5 text-sm text-rose-900 dark:text-rose-200">
-                      {safety.allergyConflicts.map((c, idx) => (
-                        <li
-                          key={`${c.drugId}-${idx}`}
-                          className="flex flex-wrap items-center gap-2"
-                        >
-                          <span className="font-semibold">{c.drugName}</span> conflicts with
-                          recorded <span className="font-medium">{c.allergen}</span> allergy
-                          <SeverityBadge severity={c.severity} />
-                          {c.reactionNote ? (
-                            <span className="text-xs">({c.reactionNote})</span>
-                          ) : null}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : (
-                  <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                    No patient allergy conflicts detected.
-                  </p>
-                )}
-
-                {/* Drug-drug interactions */}
-                {safety.interactions.length > 0 ? (
-                  <div className="space-y-2">
-                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                      Drug-drug interactions
-                    </h3>
-                    {safety.interactions.map((inter, idx) => {
-                      const isMajor = inter.severity === 'MAJOR';
-                      return (
-                        <div
-                          key={`${inter.drugAId}-${inter.drugBId}-${idx}`}
-                          className={`rounded-xl border p-3.5 text-sm ${
-                            isMajor
-                              ? 'border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200'
-                              : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200'
-                          }`}
-                        >
-                          <div className="flex flex-wrap items-center gap-2">
-                            <AlertTriangle className="h-4 w-4 shrink-0" />
-                            <span className="font-semibold">
-                              {inter.drugAName} + {inter.drugBName}
-                            </span>
-                            <SeverityBadge severity={inter.severity} />
-                            {isMajor ? (
-                              <span className="text-xs font-semibold">
-                                (Blocks verification unless overridden)
-                              </span>
-                            ) : (
-                              <span className="text-xs">(Advisory warning only)</span>
-                            )}
-                          </div>
-                          <p className="mt-1 text-xs">{inter.note}</p>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                    No drug-drug interactions between items.
-                  </p>
-                )}
-
-                {/* Override input when required */}
-                {safety.requiresOverride ? (
-                  <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-4 dark:border-rose-900/60 dark:bg-rose-950/20">
-                    <label
-                      htmlFor="override-reason"
-                      className="block text-sm font-semibold text-rose-900 dark:text-rose-200"
-                    >
-                      Clinical override justification (required)
-                    </label>
-                    <p className="mt-0.5 text-xs text-rose-800 dark:text-rose-300">
-                      This justification is recorded in the audit log.
-                    </p>
-                    <textarea
-                      id="override-reason"
-                      rows={2}
-                      value={overrideReason}
-                      onChange={(e) => {
-                        setOverrideReason(e.target.value);
-                        setOverrideValidationError(null);
-                      }}
-                      placeholder="Document physician consultation or monitoring protocol..."
-                      className="mt-2 w-full rounded-lg border border-rose-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-rose-800 dark:bg-[#0D1414] dark:text-slate-100"
-                    />
-                    {overrideValidationError ? (
-                      <p
-                        role="alert"
-                        className="mt-1.5 text-xs font-semibold text-rose-700 dark:text-rose-300"
-                      >
-                        {overrideValidationError}
-                      </p>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-            ) : null}
-          </section>
-        ) : null}
-
-        {/* Prescribed items + Per-item Stock & Batch Allocation */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-            Prescribed items and batch allocation
+        {/* 1. Safety results. */}
+        <section aria-labelledby="safety-heading" className="rounded-panel border border-border bg-surface-panel p-4 sm:p-4">
+          <h2 id="safety-heading" className="flex items-center gap-2 text-section-title text-primary">
+            <ShieldCheck aria-hidden="true" className="h-4 w-4" />
+            Safety checks
           </h2>
 
-          <div className="mt-4 space-y-4">
-            {rx.items.map((item) => {
-              const stockCheck = safety?.stockChecks.find((s) => s.drugId === item.drugId);
-              const candidateBatches = batchesByDrugId.get(item.drugId) ?? [];
-              const preview = needsVerification
-                ? projectFefoAllocation(candidateBatches, item.quantity)
-                : null;
+          {!needsVerification ? (
+            <p className="mt-2 text-body text-secondary">
+              This prescription has passed verification. Safety results stay in the audit record.
+            </p>
+          ) : safetyQuery.isLoading ? (
+            <div className="mt-2">
+              <LoadingState label="Checking allergies, interactions, and stock" />
+            </div>
+          ) : safetyQuery.isError ? (
+            <div className="mt-2">
+              <ErrorAlert error={safetyQuery.error} onRetry={() => void safetyQuery.refetch()} />
+            </div>
+          ) : safety ? (
+            <ul className="mt-2 divide-y divide-border">
+              <ReadinessRow
+                ok={safety.allergyConflicts.length === 0}
+                label={
+                  safety.allergyConflicts.length === 0
+                    ? 'No allergy conflict'
+                    : `${plural(safety.allergyConflicts.length, 'allergy conflict')}`
+                }
+                detail={
+                  safety.allergyConflicts.length === 0
+                    ? 'None of these medications matches a recorded allergy.'
+                    : safety.allergyConflicts
+                        .map((conflict) => `${conflict.drugName} against ${conflict.allergen}`)
+                        .join('; ')
+                }
+              />
+              <ReadinessRow
+                ok={!safety.interactions.some((interaction) => interaction.severity === 'MAJOR')}
+                label={
+                  safety.interactions.length === 0
+                    ? 'No drug interaction'
+                    : plural(safety.interactions.length, 'interaction')
+                }
+                detail={
+                  safety.interactions.length === 0
+                    ? 'These medications can be taken together as prescribed.'
+                    : safety.interactions
+                        .map(
+                          (interaction) =>
+                            `${interaction.drugAName} and ${interaction.drugBName} (${interaction.severity.toLowerCase()})`,
+                        )
+                        .join('; ')
+                }
+              />
+              <ReadinessRow
+                ok={!stockShort}
+                label={stockShort ? 'Not enough stock' : 'Stock available'}
+                detail={
+                  safety.stockChecks
+                    .map(
+                      (check) =>
+                        `${check.drugName}: ${check.eligibleAvailableQuantity} available for ${check.requestedQuantity} requested`,
+                    )
+                    .join('. ') || 'No items to check.'
+                }
+              />
+            </ul>
+          ) : null}
 
+          {blocked ? (
+            <div className="mt-3 rounded-control border border-danger bg-danger-subtle p-3">
+              <p className="flex items-center gap-2 text-body font-medium text-danger">
+                <CircleAlert aria-hidden="true" className="h-4 w-4 shrink-0" />
+                An override reason is required before verifying
+              </p>
+              <label htmlFor="override-reason" className="mt-2 block text-body text-primary">
+                Why is this safe to dispense
+              </label>
+              <p className="text-caption text-secondary">
+                This reason is recorded in the audit log against your name.
+              </p>
+              <textarea
+                id="override-reason"
+                rows={2}
+                value={overrideReason}
+                onChange={(event) => {
+                  setOverrideReason(event.target.value);
+                  setOverrideError(null);
+                }}
+                placeholder="For example, the prescriber confirmed the patient tolerates this drug"
+                className="mt-1 w-full rounded-control border border-border-strong bg-surface-panel px-3 py-2 text-body text-primary placeholder:text-tertiary"
+                aria-invalid={overrideError ? true : undefined}
+                aria-describedby={overrideError ? 'override-reason-error' : undefined}
+              />
+              {overrideError ? (
+                <p id="override-reason-error" role="alert" className="mt-1 text-caption text-danger">
+                  {overrideError}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </section>
+
+        {/* 2. Items and the FEFO split. */}
+        <section aria-labelledby="items-heading" className="rounded-panel border border-border bg-surface-panel p-4 sm:p-4">
+          <h2 id="items-heading" className="text-section-title text-primary">
+            Medications and batches
+          </h2>
+
+          <div className="mt-2 divide-y divide-border">
+            {rx.items.map((item) => {
+              const preview = projectFefo(batchesByDrug.get(item.drugId) ?? [], item.quantity);
               return (
-                <div
-                  key={item.id}
-                  className="rounded-xl border border-slate-200 p-4 dark:border-[#243636]"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2">
+                <div key={item.id} className="py-3">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-semibold text-slate-900 dark:text-white">
-                          {item.drugName || 'Medication'}{' '}
-                          {item.drugStrength ? `(${item.drugStrength})` : ''}
-                        </p>
-                        {item.isControlled ? <Badge label="Controlled" variant="amber" /> : null}
-                      </div>
-                      <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
+                      <p className="text-body font-medium text-primary">
+                        {item.drugName || 'Medication'}
+                        {item.drugStrength ? (
+                          <span className="font-normal text-secondary"> {item.drugStrength}</span>
+                        ) : null}
+                        {item.isControlled ? (
+                          <span className="ml-2">
+                            <StatusBadge family="warn">Controlled</StatusBadge>
+                          </span>
+                        ) : null}
+                      </p>
+                      <p className="text-caption text-secondary">
                         {item.dose}, {item.frequency}. {item.instructions}
                       </p>
                     </div>
-                    <span className="font-mono text-sm font-semibold text-slate-900 dark:text-white">
-                      Requested: {item.quantity}
+                    <span className="tabular-nums text-body text-primary">
+                      {plural(item.quantity, 'unit')}
                     </span>
                   </div>
 
-                  {/* Pre-verification stock and FEFO preview */}
-                  {needsVerification ? (
-                    <div className="mt-3 rounded-lg bg-slate-50 p-3 dark:bg-[#0D1414]">
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                        <span className="font-medium text-slate-700 dark:text-slate-300">
-                          Eligible stock (≥ 30d shelf life):{' '}
-                          <span className="font-mono font-semibold">
-                            {stockCheck ? stockCheck.eligibleAvailableQuantity : 'Not available'}
-                          </span>
-                        </span>
-                        {stockCheck ? (
-                          stockCheck.hasSufficientStock ? (
-                            <Badge label="Stock sufficient" variant="emerald" />
-                          ) : (
-                            <Badge label="Insufficient stock" variant="rose" />
-                          )
-                        ) : null}
-                      </div>
-
-                      {preview && preview.allocations.length > 0 ? (
-                        <div className="mt-2">
-                          <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                            Projected FEFO batch allocation:
-                          </p>
-                          <ul className="mt-1 flex flex-wrap gap-2">
-                            {preview.allocations.map((alloc) => (
-                              <li
-                                key={alloc.batchId}
-                                className="rounded-md border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs dark:border-[#243636] dark:bg-[#131D1D]"
-                              >
-                                {alloc.batchNumber}, expires {alloc.expiryDate}, reserve{' '}
-                                <strong>{alloc.takeQuantity}</strong>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ) : preview && preview.shortfall > 0 ? (
-                        <p className="mt-2 text-xs text-rose-700 dark:text-rose-300">
-                          Short by {preview.shortfall} units across eligible non-quarantined
-                          batches.
+                  {needsVerification && preview.allocations.length > 0 ? (
+                    <div className="mt-2">
+                      <p className="text-caption text-secondary">Will reserve the first-expiring batches</p>
+                      <ul className="mt-1 divide-y divide-border rounded-control border border-border">
+                        {preview.allocations.map((allocation) => (
+                          <li
+                            key={allocation.batchId}
+                            className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                          >
+                            <span className="font-mono text-caption text-primary">
+                              {allocation.batchNumber}
+                            </span>
+                            <span className="flex items-center gap-3">
+                              <span className="text-caption text-secondary">
+                                Expires {allocation.expiryDate}
+                              </span>
+                              <span className="tabular-nums text-caption text-primary">
+                                {allocation.takeQuantity}
+                              </span>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                      {preview.shortfall > 0 ? (
+                        <p className="mt-1 text-caption text-danger">
+                          Short by {plural(preview.shortfall, 'unit')} across available batches.
                         </p>
                       ) : null}
                     </div>
                   ) : null}
 
-                  {/* Actual reserved/dispensed batches */}
                   {item.reservations && item.reservations.length > 0 ? (
-                    <div className="mt-3 rounded-lg bg-slate-50 p-3 dark:bg-[#0D1414]">
-                      <p className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                        Batch reservations:
-                      </p>
-                      <ul className="mt-1.5 flex flex-wrap gap-2">
-                        {item.reservations.map((res) => (
-                          <li
-                            key={res.id}
-                            className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 bg-white px-2.5 py-1 font-mono text-xs dark:border-[#243636] dark:bg-[#131D1D]"
-                          >
-                            <span>{res.batchNumber || res.batchId.slice(0, 8)}</span>
-                            <span>×{res.quantity}</span>
-                            <Badge
-                              label={res.status}
-                              variant={
-                                res.status === 'ACTIVE'
-                                  ? 'indigo'
-                                  : res.status === 'DISPENSED'
-                                    ? 'emerald'
-                                    : 'slate'
-                              }
-                            />
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
+                    <ul className="mt-2 divide-y divide-border rounded-control border border-border">
+                      {item.reservations.map((reservation) => (
+                        <li
+                          key={reservation.id}
+                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+                        >
+                          <span className="font-mono text-caption text-primary">
+                            {reservation.batchNumber || reservation.batchId.slice(0, 8)}
+                          </span>
+                          <span className="flex items-center gap-3">
+                            <span className="tabular-nums text-caption text-secondary">
+                              {reservation.quantity} reserved
+                            </span>
+                            <StatusBadge family={RESERVATION_STATUS[reservation.status].family}>
+                              {RESERVATION_STATUS[reservation.status].label}
+                            </StatusBadge>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
                   ) : null}
                 </div>
               );
@@ -521,180 +470,194 @@ export function PrescriptionDetailPage() {
           </div>
         </section>
 
-        {/* Controlled-Drug Dual Approval Panel when READY */}
-        {rx.status === 'READY' && hasControlledItems ? (
-          <section className="rounded-2xl border border-amber-200 bg-amber-50 p-5 dark:border-amber-900/60 dark:bg-amber-950/30">
-            <h2 className="text-sm font-semibold text-amber-950 dark:text-amber-200">
-              Controlled medication second-pharmacist approval
+        {/* 3. Controlled second approval. */}
+        {hasControlled && (rx.status === 'READY' || rx.status === 'PREPARING' || rx.status === 'VERIFIED') ? (
+          <section
+            aria-labelledby="controlled-heading"
+            className="rounded-panel border border-warn bg-warn-subtle p-4 text-warn sm:p-4"
+          >
+            <h2 id="controlled-heading" className="text-section-title">
+              Second pharmacist approval
             </h2>
-            {rx.controlledApprovedById ? (
-              <p className="mt-1.5 flex items-center gap-2 text-sm text-emerald-800 dark:text-emerald-300">
-                <CheckCircle2 className="h-4 w-4" />
-                Second-pharmacist approval has been recorded. Prescription may now be dispensed.
+            {secondApprovalDone ? (
+              <p className="mt-1 flex items-center gap-2 text-body">
+                <Check aria-hidden="true" className="h-4 w-4" />
+                Approved by a second pharmacist. This prescription can be dispensed.
               </p>
-            ) : isSamePharmacistAsVerifier ? (
-              <p className="mt-1.5 text-sm text-amber-900 dark:text-amber-200">
-                You verified this prescription. Policy requires a{' '}
-                <strong>second, different pharmacist</strong> (e.g.,{' '}
-                <code className="font-mono text-xs">pharmacist2.depota@flowfarmaa.test</code>) to
-                approve before dispensing.
+            ) : isSameApprover ? (
+              <p className="mt-1 text-body">
+                You verified this prescription. A different pharmacist must approve it before
+                dispensing. Sign in as the second pharmacist to continue.
               </p>
             ) : (
-              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-                <p className="text-sm text-amber-900 dark:text-amber-200">
-                  Review controlled quantities and grant second-pharmacist sign-off to unlock
-                  dispensing.
-                </p>
-                <button
-                  type="button"
-                  disabled={approveControlledMutation.isPending}
-                  onClick={() => approveControlledMutation.mutate()}
-                  className="rounded-lg bg-amber-600 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-700 disabled:opacity-60"
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-body">Review the controlled quantities, then approve.</p>
+                <Button
+                  level="secondary"
+                  loading={approveControlled.isPending}
+                  loadingLabel="Recording approval"
+                  onClick={() => approveControlled.mutate()}
                 >
-                  {approveControlledMutation.isPending
-                    ? 'Recording approval...'
-                    : 'Approve controlled dispensing'}
-                </button>
+                  Approve controlled dispensing
+                </Button>
               </div>
             )}
           </section>
         ) : null}
 
-        {/* Contextual Workflow Actions */}
-        <section className="flex flex-wrap items-center justify-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
+        {/* 4. The decision. One primary action per stage. */}
+        <section className="flex flex-col-reverse gap-2 rounded-panel border border-border bg-surface-panel p-3 sm:flex-row sm:items-center sm:justify-end">
           {rx.status === 'SUBMITTED' ? (
-            <button
-              type="button"
-              onClick={() => setRejectOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 px-4 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-950/40"
-            >
-              <XCircle className="h-4 w-4" />
-              Reject
-            </button>
+            <Button level="secondary" className="sm:mr-auto" onClick={() => setRejectOpen(true)}>
+              Reject prescription
+            </Button>
           ) : null}
 
           {needsVerification ? (
-            <button
-              type="button"
-              disabled={verifyMutation.isPending}
-              onClick={handleVerify}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
-            >
-              <ShieldCheck className="h-4 w-4" />
-              {verifyMutation.isPending ? 'Verifying and reserving...' : 'Verify and reserve stock'}
-            </button>
+            <>
+              {blocked ? (
+                <p className="text-caption text-danger sm:mr-auto">
+                  Resolve or override the safety warning above to verify.
+                </p>
+              ) : null}
+              <Button
+                level="primary"
+                size="touch"
+                icon={<ShieldCheck aria-hidden="true" className="h-4 w-4" />}
+                loading={verify.isPending}
+                loadingLabel="Verifying and reserving"
+                onClick={handleVerify}
+              >
+                Verify and reserve stock
+              </Button>
+            </>
           ) : null}
 
           {rx.status === 'VERIFIED' ? (
-            <button
-              type="button"
-              disabled={prepareMutation.isPending}
-              onClick={() => prepareMutation.mutate()}
-              className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60 dark:bg-teal-500 dark:text-slate-950"
+            <Button
+              level="primary"
+              size="touch"
+              loading={prepare.isPending}
+              loadingLabel="Starting preparation"
+              onClick={() => prepare.mutate()}
             >
-              {prepareMutation.isPending ? 'Updating...' : 'Start preparing'}
-            </button>
+              Start preparing
+            </Button>
           ) : null}
 
           {rx.status === 'PREPARING' ? (
-            <button
-              type="button"
-              disabled={readyMutation.isPending}
-              onClick={() => readyMutation.mutate()}
-              className="rounded-lg bg-teal-600 px-5 py-2 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60 dark:bg-teal-500 dark:text-slate-950"
+            <Button
+              level="primary"
+              size="touch"
+              loading={markReady.isPending}
+              loadingLabel="Marking ready"
+              onClick={() => markReady.mutate()}
             >
-              {readyMutation.isPending ? 'Updating...' : 'Mark ready for pickup'}
-            </button>
+              Mark ready for pickup
+            </Button>
           ) : null}
 
           {rx.status === 'READY' ? (
-            <button
-              type="button"
-              disabled={dispenseMutation.isPending || !canDispenseControlled}
-              onClick={() => dispenseMutation.mutate()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <PackageCheck className="h-4 w-4" />
-              {dispenseMutation.isPending ? 'Dispensing...' : 'Dispense medication'}
-            </button>
+            <div className="flex flex-col items-end gap-1">
+              <Button
+                level="primary"
+                size="touch"
+                icon={<PackageCheck aria-hidden="true" className="h-4 w-4" />}
+                disabled={!canDispense}
+                loading={dispense.isPending}
+                loadingLabel="Dispensing"
+                onClick={() => dispense.mutate()}
+              >
+                Dispense medication
+              </Button>
+              {!canDispense ? (
+                <p className="text-caption text-warn">
+                  A second pharmacist must approve before dispensing.
+                </p>
+              ) : null}
+            </div>
           ) : null}
         </section>
 
-        {/* Status History */}
+        {/* 5. History. */}
         {rx.statusHistory && rx.statusHistory.length > 0 ? (
-          <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              Status transition log
+          <section aria-labelledby="history-heading" className="rounded-panel border border-border bg-surface-panel p-4 sm:p-4">
+            <h2 id="history-heading" className="text-section-title text-primary">
+              History
             </h2>
-            <ol className="mt-3 space-y-2.5 text-sm">
-              {rx.statusHistory.map((h) => (
-                <li
-                  key={h.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3.5 py-2.5 dark:bg-[#0D1414]"
-                >
-                  <div className="flex flex-wrap items-center gap-2">
-                    {h.fromStatus ? <PrescriptionStatusBadge status={h.fromStatus} /> : null}
-                    {h.fromStatus ? <span className="text-slate-400">to</span> : null}
-                    <PrescriptionStatusBadge status={h.toStatus} />
-                    {h.reason ? (
-                      <span className="text-xs text-slate-600 dark:text-slate-400">
-                        Reason: {h.reason}
-                      </span>
-                    ) : null}
-                  </div>
-                  <span className="font-mono text-xs text-slate-500">
-                    {new Date(h.changedAt).toLocaleString()}
-                  </span>
-                </li>
-              ))}
-            </ol>
+            {rx.statusHistory.length > 1 ? null : (
+              <p className="mt-1 text-caption text-tertiary">Each change is recorded with its time.</p>
+            )}
+            <DataTable label="Status history">
+              <THead>
+                <Tr>
+                  <Th>When</Th>
+                  <Th>Change</Th>
+                  <Th>Reason</Th>
+                </Tr>
+              </THead>
+              <TBody>
+                {rx.statusHistory.map((entry) => (
+                  <Tr key={entry.id}>
+                    <Td mono>
+                      {formatRecordDate(entry.changedAt)}, {formatClock(entry.changedAt)}
+                    </Td>
+                    <Td>
+                      {entry.fromStatus ? (
+                        <span className="flex items-center gap-2">
+                          <span className="text-caption text-secondary">
+                            {PRESCRIPTION_STATUS[entry.fromStatus].label}
+                          </span>
+                          <span className="text-caption text-tertiary">to</span>
+                          <StatusBadge family={PRESCRIPTION_STATUS[entry.toStatus].family}>
+                            {PRESCRIPTION_STATUS[entry.toStatus].label}
+                          </StatusBadge>
+                        </span>
+                      ) : (
+                        <StatusBadge family={PRESCRIPTION_STATUS[entry.toStatus].family}>
+                          {PRESCRIPTION_STATUS[entry.toStatus].label}
+                        </StatusBadge>
+                      )}
+                    </Td>
+                    <Td>{entry.reason || 'No reason recorded'}</Td>
+                  </Tr>
+                ))}
+              </TBody>
+            </DataTable>
           </section>
         ) : null}
       </div>
 
-      <Modal
+      <Dialog
         open={rejectOpen}
-        title="Reject e-prescription"
-        description="Provide a clinical reason that will be visible to the prescribing doctor."
+        title={`Reject prescription ${rx.prescriptionNumber}`}
+        description="The doctor sees this reason. Rejecting sends the prescription back and releases any stock."
         onClose={() => setRejectOpen(false)}
+        confirmLabel="Reject prescription"
+        confirmLevel="destructive"
+        confirmLoading={reject.isPending}
+        onConfirm={() => {
+          if (rejectReason.trim().length < 3) return;
+          reject.mutate(rejectReason.trim());
+        }}
+        cancelLabel="Keep reviewing"
       >
-        <div className="space-y-4">
-          <ErrorAlert error={rejectMutation.error} />
-          <div>
-            <label
-              htmlFor="reject-reason"
-              className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-            >
-              Rejection reason
-            </label>
-            <textarea
-              id="reject-reason"
-              rows={3}
-              value={rejectReason}
-              onChange={(e) => setRejectReason(e.target.value)}
-              placeholder="e.g., Dosage exceeds safe daily limit for patient weight"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm dark:border-[#243636] dark:bg-[#0D1414]"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setRejectOpen(false)}
-              className="rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium dark:border-[#243636]"
-            >
-              Cancel
-            </button>
-            <button
-              type="button"
-              disabled={!rejectReason.trim() || rejectMutation.isPending}
-              onClick={() => rejectMutation.mutate(rejectReason.trim())}
-              className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
-            >
-              {rejectMutation.isPending ? 'Rejecting...' : 'Confirm rejection'}
-            </button>
-          </div>
-        </div>
-      </Modal>
+        <ErrorAlert error={reject.error} />
+        <label htmlFor="reject-reason" className="block text-body font-medium text-primary">
+          Reason for the doctor
+        </label>
+        <textarea
+          id="reject-reason"
+          rows={3}
+          value={rejectReason}
+          onChange={(event) => setRejectReason(event.target.value)}
+          placeholder="For example, the daily dose is above the safe limit for this patient"
+          className="mt-1 w-full rounded-control border border-border-strong bg-surface-panel px-3 py-2 text-body text-primary placeholder:text-tertiary"
+        />
+        {rejectReason.trim().length < 3 ? (
+          <p className="mt-1 text-caption text-tertiary">Give a reason before rejecting.</p>
+        ) : null}
+      </Dialog>
     </AppShell>
   );
 }

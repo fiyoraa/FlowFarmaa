@@ -44,7 +44,7 @@ export function InlineBanner({
       ].join(' ')}
     >
       <div className="flex items-start gap-2">
-        <Icon aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />
+        <Icon aria-hidden="true" className="mt-1 h-4 w-4 shrink-0" />
         <div>{children}</div>
       </div>
       {action ? <div className="shrink-0">{action}</div> : null}

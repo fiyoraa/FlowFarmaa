@@ -140,6 +140,34 @@ export function pluralOrNone(count: number, singular: string, pluralForm = `${si
   return count === 0 ? `No ${pluralForm}` : plural(count, singular, pluralForm);
 }
 
+/**
+ * The next thing this patient should do, in one sentence. Keyed by status so the
+ * same prescription always explains itself the same way and the pickup screen,
+ * the notification and the pharmacy queue never disagree.
+ */
+export function patientNextStep(status: PrescriptionStatus): string {
+  switch (status) {
+    case 'SUBMITTED':
+      return 'The pharmacy is checking this prescription. Nothing is needed from you yet.';
+    case 'VERIFIED':
+      return 'The pharmacy has checked and reserved your medication. It is being prepared now.';
+    case 'PREPARING':
+      return 'Your medication is being prepared. You can choose a pickup time once it is ready.';
+    case 'READY':
+      return 'Your prescription is ready. Choose a pickup time.';
+    case 'DISPENSED':
+      return 'This prescription was collected. Keep the medicine as your pharmacist explained.';
+    case 'NEEDS_ATTENTION':
+      return 'The pharmacy is resolving a stock issue for this prescription. You do not need to call.';
+    case 'REJECTED':
+      return 'The pharmacy could not fill this prescription. Contact your doctor for a new one.';
+    case 'CANCELLED':
+      return 'This prescription was cancelled. Contact your doctor if you still need the medication.';
+    case 'EXPIRED':
+      return 'This prescription expired before it was collected. Contact your doctor for a new one.';
+  }
+}
+
 /** The five prescription stages, in workflow order, for stage headers. */
 export const PRESCRIPTION_STAGES = [
   'SUBMITTED',

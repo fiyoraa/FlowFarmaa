@@ -20,7 +20,7 @@ export function PageHeader({ title, subtitle, updatedAt, actions }: PageHeaderPr
     <div className="flex flex-wrap items-start justify-between gap-3 pb-4">
       <div className="min-w-0">
         <h1 className="text-page-title text-primary">{title}</h1>
-        {subtitle ? <p className="mt-0.5 text-caption text-secondary">{subtitle}</p> : null}
+        {subtitle ? <p className="mt-1 text-caption text-secondary">{subtitle}</p> : null}
       </div>
       <div className="flex items-center gap-3">
         {updatedAt ? (
@@ -57,7 +57,7 @@ export function DemoBar() {
       <p>Demo mode. All data is fictional and stays in your browser.</p>
       <button
         type="button"
-        className="rounded-control px-2 py-0.5 text-caption font-medium text-secondary hover:bg-surface-page"
+        className="rounded-control px-2 py-1 text-caption font-medium text-secondary hover:bg-surface-page"
         aria-label="Dismiss the demo notice"
         onClick={() => {
           setDismissed(true);

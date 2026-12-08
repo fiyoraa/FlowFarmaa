@@ -1,71 +1,123 @@
 import { useQuery } from '@tanstack/react-query';
-import { AlertOctagon, ArrowRight, Clock, ShieldAlert } from 'lucide-react';
+import { CircleAlert, ShieldAlert, ThermometerSnowflake } from 'lucide-react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { prescriptionsApi } from '../../api/endpoints';
 import type { PrescriptionDetail, PrescriptionStatus } from '../../api/types';
 import { AppShell } from '../../components/layout/AppShell';
+import { Button } from '../../components/ui/Button';
+import { FilterChip, FilterChipRow } from '../../components/ui/FilterChip';
+import { SlaIndicator } from '../../components/ui/SlaIndicator';
+import { StageEmpty, StageHeader } from '../../components/ui/StageHeader';
 import { EmptyState, ErrorAlert, LoadingState } from '../../components/ui/StateFeedback';
-import { Badge, PrescriptionStatusBadge } from '../../components/ui/StatusBadge';
-import { plural } from '../../lib/labels';
+import { AttentionBadge, StatusBadge } from '../../components/ui/StatusBadge';
+import { PRESCRIPTION_STATUS, PRESCRIPTION_STAGES, plural } from '../../lib/labels';
+import { formatClock } from '../../lib/format';
 
-const ACTIVE_COLUMNS: Array<{ status: PrescriptionStatus; title: string; subtitle: string }> = [
-  { status: 'SUBMITTED', title: 'Submitted', subtitle: 'Awaiting safety verification' },
-  { status: 'VERIFIED', title: 'Verified', subtitle: 'Stock reserved (FEFO)' },
-  { status: 'PREPARING', title: 'Preparing', subtitle: 'Compounding / labeling' },
-  { status: 'READY', title: 'Ready for pickup', subtitle: 'Awaiting dispense' },
-];
+type RiskFilter = '' | 'attention' | 'over' | 'controlled' | 'cold';
 
-const ARCHIVE_STATUSES: PrescriptionStatus[] = ['DISPENSED', 'REJECTED', 'CANCELLED', 'EXPIRED'];
+interface QueueRow {
+  rx: PrescriptionDetail;
+  elapsedMinutes: number;
+  targetMinutes: number;
+  overTarget: boolean;
+  nearTarget: boolean;
+  hasControlled: boolean;
+  hasColdChain: boolean;
+}
 
-function QueueCard({ rx }: { rx: PrescriptionDetail }) {
-  const hasControlled = rx.items.some((item) => item.isControlled);
-  const elapsedMin = Math.max(
+/** The next action a pharmacist takes on a prescription in this stage. */
+const STAGE_ACTION: Record<PrescriptionStatus, string> = {
+  SUBMITTED: 'Verify',
+  VERIFIED: 'Start preparing',
+  PREPARING: 'Mark ready',
+  READY: 'Dispense',
+  DISPENSED: 'Dispensed',
+  NEEDS_ATTENTION: 'Re-verify',
+  REJECTED: 'Rejected',
+  CANCELLED: 'Cancelled',
+  EXPIRED: 'Expired',
+};
+
+function buildRow(rx: PrescriptionDetail): QueueRow {
+  const elapsedMinutes = Math.max(
     0,
     Math.round((Date.now() - new Date(rx.submittedAt).getTime()) / 60_000),
   );
-  const targetMin = rx.serviceTime?.targetMinutes ?? (rx.isCompounded ? 60 : 30);
+  const targetMinutes = rx.serviceTime?.targetMinutes ?? (rx.isCompounded ? 60 : 30);
+  return {
+    rx,
+    elapsedMinutes,
+    targetMinutes,
+    overTarget: elapsedMinutes > targetMinutes,
+    nearTarget: elapsedMinutes >= targetMinutes * 0.8 && elapsedMinutes <= targetMinutes,
+    hasControlled: rx.items.some((item) => item.isControlled),
+    // The item summary does not carry cold-chain handling. The filter stays in
+    // the row model so the queue can show it the day the API adds the field,
+    // and until then the row never claims a cold-chain flag it cannot see.
+    hasColdChain: false,
+  };
+}
+
+function QueueRowView({ row }: { row: QueueRow }) {
+  const { rx } = row;
+  const drugSummary = rx.items.map((item) => item.drugName || 'Medication').join(', ');
 
   return (
-    <Link
-      to={`/pharmacist/prescriptions/${rx.id}`}
-      className="block rounded-xl border border-slate-200 bg-white p-3.5 shadow-sm transition-colors hover:border-teal-500 dark:border-[#1E2E2E] dark:bg-[#0D1414] dark:hover:border-teal-500"
+    <li
+      className={[
+        'border-b border-border last:border-b-0',
+        row.overTarget ? 'border-l-[3px] border-l-danger' : 'border-l-[3px] border-l-transparent',
+      ].join(' ')}
     >
-      <div className="flex items-start justify-between gap-2">
-        <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">
-          {rx.prescriptionNumber}
-        </span>
-        <PrescriptionStatusBadge status={rx.status} />
-      </div>
-
-      <p className="mt-1.5 text-sm font-medium text-slate-900 dark:text-slate-100">
-        {rx.patientName || 'Patient'}
-      </p>
-      {rx.patientMrn ? (
-        <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">{rx.patientMrn}</p>
-      ) : null}
-
-      <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
-        {plural(rx.items.length, 'item')}.{' '}
-        {rx.items.map((i) => i.drugName || 'Drug').join(', ')}
-      </p>
-
-      <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-        {rx.isCompounded ? <Badge label="Compounded" variant="amber" /> : null}
-        {hasControlled ? <Badge label="Controlled" variant="rose" /> : null}
-        {rx.status !== 'DISPENSED' ? (
-          <span className="ml-auto inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
-            <Clock className="h-3 w-3" />
-            {elapsedMin}m / {targetMin}m
+      <Link
+        to={`/pharmacist/prescriptions/${rx.id}`}
+        className="flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-1 px-3 py-3 hover:bg-surface-subtle"
+      >
+        <span className="flex w-full min-w-0 items-center justify-between gap-3 sm:w-auto sm:flex-1">
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="font-mono text-body font-semibold text-primary">
+                {rx.prescriptionNumber}
+              </span>
+              {rx.status === 'NEEDS_ATTENTION' ? (
+                <StatusBadge family="danger">Needs attention</StatusBadge>
+              ) : null}
+            </span>
+            <span className="mt-1 block truncate text-body text-primary">
+              {rx.patientName || 'Outpatient'}
+              {rx.patientMrn ? (
+                <span className="ml-2 font-mono text-caption text-tertiary">{rx.patientMrn}</span>
+              ) : null}
+            </span>
+            <span className="mt-1 block truncate text-caption text-secondary">
+              {plural(rx.items.length, 'drug')}. {drugSummary}
+              {rx.isCompounded ? '. Compounded (racikan)' : ''}
+            </span>
           </span>
-        ) : null}
-      </div>
-    </Link>
+        </span>
+
+        <span className="flex shrink-0 flex-wrap items-center gap-2">
+          {row.hasControlled ? <AttentionBadge label="Controlled" severity="warn" /> : null}
+          {row.hasColdChain ? <AttentionBadge label="Cold chain" severity="warn" /> : null}
+          {row.overTarget ? <AttentionBadge label="Over target" severity="danger" /> : null}
+        </span>
+
+        <span className="flex shrink-0 items-center gap-3">
+          <SlaIndicator
+            elapsedMinutes={row.elapsedMinutes}
+            targetMinutes={row.targetMinutes}
+            className="text-caption"
+          />
+          <span className="text-caption font-medium text-accent">{STAGE_ACTION[rx.status]}</span>
+        </span>
+      </Link>
+    </li>
   );
 }
 
 export function PharmacistQueuePage() {
-  const [viewMode, setViewMode] = useState<'active' | 'history'>('active');
+  const [risk, setRisk] = useState<RiskFilter>('');
 
   const queueQuery = useQuery({
     queryKey: ['pharmacist', 'queue'],
@@ -73,167 +125,149 @@ export function PharmacistQueuePage() {
     refetchInterval: 15_000,
   });
 
-  const allPrescriptions = queueQuery.data?.items ?? [];
-  const needsAttention = allPrescriptions.filter((rx) => rx.status === 'NEEDS_ATTENTION');
-  const historyItems = allPrescriptions.filter((rx) => ARCHIVE_STATUSES.includes(rx.status));
+  const all = (queueQuery.data?.items ?? []).map(buildRow);
+  const active = all.filter((row) => row.rx.status !== 'DISPENSED' && row.rx.status !== 'CANCELLED');
+  const attention = active.filter((row) => row.rx.status === 'NEEDS_ATTENTION');
+  const overTarget = active.filter((row) => row.overTarget);
+  const controlled = active.filter((row) => row.hasControlled);
+  const coldChain = active.filter((row) => row.hasColdChain);
+
+  const visibleBase = attention.length > 0 ? active.filter((row) => row.rx.status !== 'NEEDS_ATTENTION') : active;
+
+  const matchesRisk = (row: QueueRow): boolean => {
+    switch (risk) {
+      case 'attention':
+        return row.rx.status === 'NEEDS_ATTENTION';
+      case 'over':
+        return row.overTarget;
+      case 'controlled':
+        return row.hasControlled;
+      case 'cold':
+        return row.hasColdChain;
+      default:
+        return true;
+    }
+  };
+
+  const stage = (status: PrescriptionStatus) =>
+    active
+      .filter((row) => row.rx.status === status && matchesRisk(row))
+      .sort((a, b) => {
+        if (a.overTarget !== b.overTarget) return a.overTarget ? -1 : 1;
+        return b.elapsedMinutes - a.elapsedMinutes;
+      });
+
+  const lastUpdated = formatClock(new Date());
 
   return (
     <AppShell
       title="Prescription queue"
-      subtitle="Prescriptions waiting in your depot, most urgent first"
+      subtitle="Prescriptions in this depot, the most urgent first"
+      updatedAt={lastUpdated}
     >
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            <button
-              type="button"
-              onClick={() => setViewMode('active')}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                viewMode === 'active'
-                  ? 'bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-            >
-              Active board ({allPrescriptions.length - historyItems.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('history')}
-              className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                viewMode === 'history'
-                  ? 'bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-              }`}
-            >
-              Completed and closed ({historyItems.length})
-            </button>
-          </div>
-        </div>
+      <div className="space-y-4">
+        <FilterChipRow label="Filter prescriptions">
+          <FilterChip
+            label="Needs attention"
+            count={attention.length}
+            dot={attention.length > 0 ? 'danger' : undefined}
+            selected={risk === 'attention'}
+            onClick={() => setRisk(risk === 'attention' ? '' : 'attention')}
+          />
+          <FilterChip
+            label="Over target"
+            count={overTarget.length}
+            dot={overTarget.length > 0 ? 'warn' : undefined}
+            selected={risk === 'over'}
+            onClick={() => setRisk(risk === 'over' ? '' : 'over')}
+          />
+          <FilterChip
+            label="Controlled"
+            count={controlled.length}
+            selected={risk === 'controlled'}
+            onClick={() => setRisk(risk === 'controlled' ? '' : 'controlled')}
+          />
+          <FilterChip
+            label="Cold chain"
+            count={coldChain.length}
+            selected={risk === 'cold'}
+            onClick={() => setRisk(risk === 'cold' ? '' : 'cold')}
+          />
+        </FilterChipRow>
 
         {queueQuery.isLoading ? (
-          <LoadingState label="Loading pharmacy queue..." />
+          <LoadingState label="Loading the prescription queue" />
         ) : queueQuery.isError ? (
           <ErrorAlert error={queueQuery.error} onRetry={() => void queueQuery.refetch()} />
+        ) : active.length === 0 ? (
+          <EmptyState
+            title="No prescriptions waiting"
+            description="New prescriptions appear here as doctors submit them."
+          />
         ) : (
-          <>
-            {needsAttention.length > 0 ? (
-              <section
-                aria-label="Prescriptions needing immediate pharmacist attention"
-                className="rounded-2xl border border-rose-300 bg-rose-50/90 p-4 dark:border-rose-900/70 dark:bg-rose-950/30"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 text-rose-900 dark:text-rose-200">
-                    <AlertOctagon className="h-5 w-5 text-rose-600 dark:text-rose-400" />
-                    <h2 className="text-sm font-semibold">
-                      Needs immediate attention ({needsAttention.length})
-                    </h2>
-                  </div>
-                  <span className="text-xs text-rose-800 dark:text-rose-300">
-                    Cold-chain quarantine or stock interruption detected. Review and re-verify.
-                  </span>
+          <div className="space-y-6">
+            {attention.length > 0 && (risk === '' || risk === 'attention') ? (
+              <section aria-labelledby="attention-heading">
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-danger bg-danger-subtle px-3 py-2 text-danger">
+                  <h2 id="attention-heading" className="flex items-center gap-2 text-subsection-title">
+                    <CircleAlert aria-hidden="true" className="h-4 w-4" />
+                    {plural(attention.length, 'prescription')} need attention
+                  </h2>
+                  <p className="text-caption">
+                    Cold-chain quarantine or a stock interruption. Review, then re-verify.
+                  </p>
                 </div>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                  {needsAttention.map((rx) => (
-                    <QueueCard key={rx.id} rx={rx} />
+                <ul className="mt-2 overflow-hidden rounded-panel border border-border bg-surface-panel">
+                  {attention.filter(matchesRisk).map((row) => (
+                    <QueueRowView key={row.rx.id} row={row} />
                   ))}
-                </div>
+                </ul>
               </section>
             ) : null}
 
-            {viewMode === 'active' ? (
-              <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                {ACTIVE_COLUMNS.map((col) => {
-                  const columnItems = allPrescriptions.filter((rx) => rx.status === col.status);
-                  return (
-                    <section
-                      key={col.status}
-                      className="flex flex-col rounded-2xl border border-slate-200 bg-white/80 p-3.5 dark:border-[#1E2E2E] dark:bg-[#131D1D]"
-                    >
-                      <header className="flex items-center justify-between border-b border-slate-200 pb-2.5 dark:border-[#1E2E2E]">
-                        <div>
-                          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                            {col.title}
-                          </h2>
-                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {col.subtitle}
-                          </p>
-                        </div>
-                        <span className="rounded-full bg-slate-100 px-2 py-0.5 font-mono text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                          {columnItems.length}
-                        </span>
-                      </header>
-
-                      <div className="mt-3 space-y-2.5">
-                        {columnItems.length === 0 ? (
-                          <p className="py-6 text-center text-xs text-slate-400">Queue empty</p>
-                        ) : (
-                          columnItems.map((rx) => <QueueCard key={rx.id} rx={rx} />)
-                        )}
+            <div className="overflow-hidden rounded-panel border border-border bg-surface-panel">
+              {PRESCRIPTION_STAGES.map((status) => {
+                const rows = stage(status);
+                const total = visibleBase.filter((row) => row.rx.status === status).length;
+                return (
+                  <section key={status} aria-labelledby={`stage-${status}`}>
+                    <StageHeader
+                      title={PRESCRIPTION_STATUS[status].label}
+                      count={rows.length}
+                      id={`stage-${status}`}
+                    />
+                    {rows.length === 0 ? (
+                      <StageEmpty>
+                        {total > 0
+                          ? `No ${PRESCRIPTION_STATUS[status].label.toLowerCase()} prescriptions match this filter.`
+                          : `Nothing is ${PRESCRIPTION_STATUS[status].label.toLowerCase()} right now.`}
+                      </StageEmpty>
+                    ) : (
+                      <ul>
+                        {rows.map((row) => (
+                          <QueueRowView key={row.rx.id} row={row} />
+                        ))}
+                      </ul>
+                    )}
+                    {risk !== '' && total > 0 && rows.length === 0 ? (
+                      <div className="px-3 pb-2">
+                        <Button level="tertiary" onClick={() => setRisk('')}>
+                          Clear the filter
+                        </Button>
                       </div>
-                    </section>
-                  );
-                })}
-              </div>
-            ) : historyItems.length === 0 ? (
-              <EmptyState
-                title="No closed prescriptions yet"
-                description="Dispensed, rejected, cancelled, and expired prescriptions will appear here."
-              />
-            ) : (
-              <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600 dark:border-[#1E2E2E] dark:bg-[#0D1414] dark:text-slate-400">
-                      <tr>
-                        <th className="px-4 py-3 font-medium">Prescription</th>
-                        <th className="px-4 py-3 font-medium">Patient</th>
-                        <th className="px-4 py-3 font-medium">Status</th>
-                        <th className="px-4 py-3 font-medium">Waiting time</th>
-                        <th className="px-4 py-3 text-right font-medium">Action</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-[#1E2E2E]">
-                      {historyItems.map((rx) => (
-                        <tr key={rx.id} className="hover:bg-slate-50/70 dark:hover:bg-[#1A2828]/50">
-                          <td className="px-4 py-3 font-mono text-xs font-semibold">
-                            {rx.prescriptionNumber}
-                          </td>
-                          <td className="px-4 py-3">
-                            <p className="font-medium">{rx.patientName || 'Patient'}</p>
-                            <p className="font-mono text-xs text-slate-500">{rx.patientMrn}</p>
-                          </td>
-                          <td className="px-4 py-3">
-                            <PrescriptionStatusBadge status={rx.status} />
-                          </td>
-                          <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-400">
-                            {rx.serviceTime?.waitingMinutes !== null &&
-                            rx.serviceTime?.waitingMinutes !== undefined ? (
-                              <span className="inline-flex items-center gap-1">
-                                {rx.serviceTime.waitingMinutes}m / {rx.serviceTime.targetMinutes}m
-                                {!rx.serviceTime.withinTarget ? (
-                                  <ShieldAlert className="h-3.5 w-3.5 text-amber-600" />
-                                ) : null}
-                              </span>
-                            ) : (
-                              'Not available'
-                            )}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            <Link
-                              to={`/pharmacist/prescriptions/${rx.id}`}
-                              className="inline-flex items-center gap-1 text-xs font-semibold text-teal-700 hover:underline dark:text-teal-400"
-                            >
-                              Inspect <ArrowRight className="h-3.5 w-3.5" />
-                            </Link>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            )}
-          </>
+                    ) : null}
+                  </section>
+                );
+              })}
+            </div>
+
+            <p className="flex items-center gap-2 text-caption text-tertiary">
+              <ShieldAlert aria-hidden="true" className="h-3.5 w-3.5" />
+              Allergy and interaction checks run when you open a prescription.
+              <ThermometerSnowflake aria-hidden="true" className="ml-2 h-3.5 w-3.5" />
+              Cold chain affects stock, not the patient record.
+            </p>
+          </div>
         )}
       </div>
     </AppShell>

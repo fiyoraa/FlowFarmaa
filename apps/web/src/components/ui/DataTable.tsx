@@ -106,7 +106,7 @@ export function Td({
 export function TableEmptyRow({ colSpan, children }: { colSpan: number; children: ReactNode }) {
   return (
     <tr>
-      <td colSpan={colSpan} className="px-3 py-10 text-center text-body text-tertiary">
+      <td colSpan={colSpan} className="px-3 py-8 text-center text-body text-tertiary">
         {children}
       </td>
     </tr>

@@ -18,7 +18,7 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { isSandboxMode } from '../../api/client';
 import { resetSandboxState } from '../../api/demo-sandbox';
@@ -41,6 +41,11 @@ interface NavGroup {
   items: NavItem[];
 }
 
+/**
+ * Navigation per role. Each label is exactly the page name in
+ * docs/design-system.md section 8, so the sidebar, the h1 and the browser tab
+ * never disagree.
+ */
 function getNavGroupsForRole(role: UserRole): NavGroup[] {
   switch (role) {
     case 'DOCTOR':
@@ -103,6 +108,106 @@ function getNavGroupsForRole(role: UserRole): NavGroup[] {
   }
 }
 
+/** The account menu. Holds sign out and, in the demo, a way back to a clean state. */
+function UserMenu({ onSignOut }: { onSignOut: () => void }) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent) => {
+      if (!containerRef.current?.contains(event.target as Node)) setOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', escape);
+    return () => {
+      document.removeEventListener('mousedown', close);
+      document.removeEventListener('keydown', escape);
+    };
+  }, [open]);
+
+  if (!user) return null;
+
+  const initials = user.fullName
+    .split(' ')
+    .map((part) => part[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+
+  return (
+    <div ref={containerRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Account menu for ${user.fullName}`}
+        className="flex h-9 items-center gap-2 rounded-control border border-border px-2 text-secondary hover:bg-surface-subtle hover:text-primary"
+      >
+        <span
+          aria-hidden="true"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-subtle text-caption font-semibold text-accent"
+        >
+          {initials}
+        </span>
+        <span className="hidden max-w-[9rem] truncate text-caption sm:block">{user.fullName}</span>
+      </button>
+
+      {open ? (
+        <div
+          role="menu"
+          aria-label="Account"
+          className="absolute right-0 top-full z-30 mt-1 w-60 rounded-panel border border-border bg-surface-panel py-1 shadow-overlay"
+        >
+          <div className="border-b border-border px-3 py-2">
+            <p className="truncate text-emphasis text-primary">{user.fullName}</p>
+            <p className="truncate text-caption text-secondary">
+              {USER_ROLE[user.role]}
+              {user.medicalRecordNumber ? `, ${user.medicalRecordNumber}` : ''}
+            </p>
+          </div>
+
+          {isSandboxMode() ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                resetSandboxState();
+                void queryClient.invalidateQueries();
+                setOpen(false);
+              }}
+              className="flex w-full items-center gap-2 px-3 py-2 text-left text-body text-secondary hover:bg-surface-subtle hover:text-primary"
+            >
+              <RotateCcw aria-hidden="true" className="h-4 w-4" />
+              Reset demo
+            </button>
+          ) : null}
+
+          <button
+            type="button"
+            role="menuitem"
+            onClick={() => {
+              setOpen(false);
+              onSignOut();
+            }}
+            className="flex w-full items-center gap-2 px-3 py-2 text-left text-body text-secondary hover:bg-surface-subtle hover:text-primary"
+          >
+            <LogOut aria-hidden="true" className="h-4 w-4" />
+            Sign out
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function AppShell({
   title,
   subtitle,
@@ -118,7 +223,6 @@ export function AppShell({
 }) {
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -138,12 +242,12 @@ export function AppShell({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-surface-panel px-4 py-5">
+    <div className="flex h-full flex-col justify-between bg-surface-panel px-4 py-4">
       <div>
         <Link
           to="/"
           onClick={() => setMobileMenuOpen(false)}
-          className="flex items-center gap-2.5 px-2 pb-5"
+          className="flex items-center gap-3 px-2 pb-4"
         >
           <span className="flex h-9 w-9 items-center justify-center rounded-control bg-accent text-accent-contrast">
             <Pill aria-hidden="true" className="h-5 w-5" />
@@ -157,7 +261,7 @@ export function AppShell({
         <nav aria-label="Main navigation" className="space-y-6">
           {navGroups.map((group) => (
             <div key={group.heading}>
-              <p className="px-2.5 pb-2 text-caption text-tertiary">{group.heading}</p>
+              <p className="px-3 pb-2 text-caption text-tertiary">{group.heading}</p>
               <ul className="space-y-1">
                 {group.items.map((item) => (
                   <li key={item.to}>
@@ -167,19 +271,19 @@ export function AppShell({
                       onClick={() => setMobileMenuOpen(false)}
                       className={({ isActive }) =>
                         [
-                          'flex min-h-[36px] items-center justify-between rounded-control px-2.5 py-2 text-body transition-colors duration-150 ease-out',
+                          'flex min-h-[40px] items-center justify-between rounded-control px-3 py-2 text-body transition-colors duration-150 ease-out',
                           isActive
                             ? 'bg-accent-subtle font-medium text-accent'
                             : 'text-secondary hover:bg-surface-subtle hover:text-primary',
                         ].join(' ')
                       }
                     >
-                      <span className="flex items-center gap-2.5">
+                      <span className="flex items-center gap-3">
                         {item.icon}
                         <span>{item.label}</span>
                       </span>
                       {item.to === '/notifications' && unreadCount > 0 ? (
-                        <span className="min-w-[16px] rounded-full bg-danger px-1.5 text-center text-caption font-semibold tabular-nums text-danger-contrast">
+                        <span className="min-w-[16px] rounded-full bg-danger px-2 text-center text-caption font-semibold tabular-nums text-danger-contrast">
                           {unreadCount}
                         </span>
                       ) : null}
@@ -192,16 +296,7 @@ export function AppShell({
         </nav>
       </div>
 
-      <div className="space-y-3 border-t border-border pt-4">
-        {user ? (
-          <div className="rounded-control bg-surface-subtle px-3 py-2.5">
-            <p className="truncate text-emphasis text-primary">{user.fullName}</p>
-            <p className="mt-0.5 truncate text-caption text-secondary">
-              {USER_ROLE[user.role]}
-              {user.medicalRecordNumber ? `, ${user.medicalRecordNumber}` : ''}
-            </p>
-          </div>
-        ) : null}
+      <div className="border-t border-border pt-4">
         <p className="px-1 text-caption text-tertiary">
           Educational portfolio system. All data is fictional and is not for clinical decisions.
         </p>
@@ -234,7 +329,7 @@ export function AppShell({
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Close navigation menu"
-              className="absolute right-3 top-4 rounded-control p-1.5 text-secondary hover:bg-surface-subtle"
+              className="absolute right-3 top-4 rounded-control p-2 text-secondary hover:bg-surface-subtle"
             >
               <X aria-hidden="true" className="h-5 w-5" />
             </button>
@@ -255,13 +350,17 @@ export function AppShell({
               >
                 <Menu aria-hidden="true" className="h-4 w-4" />
               </button>
-              <span className="truncate text-emphasis text-primary">FlowFarmaa</span>
+              <span className="truncate text-emphasis text-primary lg:hidden">FlowFarmaa</span>
             </div>
 
             <div className="flex items-center gap-2">
               <Link
                 to="/notifications"
-                aria-label={`Notifications, ${unreadCount} unread`}
+                aria-label={
+                  unreadCount > 0
+                    ? `Notifications, ${unreadCount} unread`
+                    : 'Notifications, none unread'
+                }
                 className="relative rounded-control border border-border p-2 text-secondary hover:bg-surface-subtle"
               >
                 <Bell aria-hidden="true" className="h-4 w-4" />
@@ -285,28 +384,7 @@ export function AppShell({
                 )}
               </button>
 
-              {isSandboxMode() ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetSandboxState();
-                    void queryClient.invalidateQueries();
-                  }}
-                  className="inline-flex items-center gap-1 rounded-control border border-border px-2.5 py-1.5 text-caption text-secondary hover:bg-surface-subtle"
-                >
-                  <RotateCcw aria-hidden="true" className="h-3.5 w-3.5" />
-                  Reset demo
-                </button>
-              ) : null}
-
-              <button
-                type="button"
-                onClick={() => void handleSignOut()}
-                className="inline-flex items-center gap-1.5 rounded-control border border-border px-3 py-1.5 text-caption text-secondary hover:bg-surface-subtle"
-              >
-                <LogOut aria-hidden="true" className="h-4 w-4" />
-                <span className="hidden sm:inline">Sign out</span>
-              </button>
+              <UserMenu onSignOut={() => void handleSignOut()} />
             </div>
           </div>
           <DemoBar />
