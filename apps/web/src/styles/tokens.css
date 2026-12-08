@@ -31,7 +31,12 @@
   --action-subtle: #e6edfd;
   --action-contrast: #ffffff;
 
-  --ice: #0a9dbf;
+  /*
+   * Ice is graphics only, but a live trace is a meaningful boundary and must
+   * clear 3:1 against the page. #0A90AF measures 3.42:1 on page and 3.74:1 on
+   * panel; #0A9DBF measured 2.92:1 on page.
+   */
+  --ice: #0a90af;
   --ice-subtle: #ddf4fa;
 
   --ok: #167a4d;
@@ -56,7 +61,7 @@
   --gradient-sidebar: linear-gradient(180deg, #0e1b33 0%, #0b1629 100%);
   --gradient-page: linear-gradient(180deg, #f2f5f9 0%, #eef2f8 100%);
   --gradient-action: linear-gradient(180deg, #2257e8 0%, #2152e0 100%);
-  --gradient-ice-fill: linear-gradient(180deg, rgb(10 157 191 / 0.28) 0%, rgb(10 157 191 / 0) 100%);
+  --gradient-ice-fill: linear-gradient(180deg, rgb(10 144 175 / 0.28) 0%, rgb(10 144 175 / 0) 100%);
   --shimmer-sheen: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.7) 50%, transparent 100%);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -91,7 +96,12 @@
 
   --action: #7fa2ff;
   --action-hover: #a8beff;
-  --action-subtle: #1b2d4d;
+  /*
+   * A selected queue row carries the patient MRN in text-tertiary on this
+   * fill. #182741 measures 4.74:1 against text-tertiary; #1B2D4D measured
+   * 4.35:1.
+   */
+  --action-subtle: #182741;
   --action-contrast: #070d18;
 
   --ice: #3cc8e8;

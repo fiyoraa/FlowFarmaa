@@ -2,7 +2,7 @@
 
 This is the working reference for UI work in `apps/web`. `DESIGN.md` at the repo root is the brief and the authority on intent. This file is the implementation: the exact tokens, the exact component rules, and the list of places where the build intentionally differs from the brief and why.
 
-Read `DESIGN.md` first. When the two disagree on a value, this file wins for code and the disagreement is listed in section 10.
+Read `DESIGN.md` first. When the two disagree on a value, this file wins for code and the disagreement is listed in section 12.
 
 ---
 
@@ -30,7 +30,7 @@ What that rules out, and what we do instead:
 | --- | --- |
 | Four equal KPI tiles | An attention strip: the two or three things that need action, each linking to where it is fixed |
 | Equal-width kanban columns | One grouped list with sticky stage headers, sorted by urgency |
-| One accent for everything | Accent for primary action and selection. Status colors only for status |
+| One action color on everything | Action blue for primary actions and selection. Status colors only for status |
 | Rounded cards with an icon in the corner | A table for records, a card for a distinct object, a timeline for a sequence |
 | Decorative icons and number markers | Icons only where they carry meaning, numbers only on real sequences |
 
@@ -42,57 +42,65 @@ Defined once in `apps/web/src/styles/tokens.css` as CSS custom properties on `:r
 
 Light theme, measured against the surface each foreground sits on:
 
-| Tailwind token | Hex | Contrast on panel | Contrast on page | Contrast on subtle | Use |
-| --- | --- | --- | --- | --- | --- |
-| `surface-page` | `#F6F7F9` | | | | App background |
-| `surface-panel` | `#FFFFFF` | | | | Panels, tables, dialogs |
-| `surface-subtle` | `#EEF0F4` | | | | Table headers, hover rows, inert fills |
-| `border` | `#D9DDE5` | 1.36 | 1.27 | 1.19 | Dividers and panel outlines |
-| `border-strong` | `#7A8496` | 3.77 | 3.52 | 3.31 | Control outlines on inputs and selects |
-| `text-primary` | `#14181F` | 17.79 | 16.60 | 15.60 | Main text |
-| `text-secondary` | `#4A5362` | 7.76 | 7.24 | 6.80 | Supporting text |
-| `text-tertiary` | `#656D7B` | 5.22 | 4.87 | 4.57 | Captions and units |
-| `accent` | `#1F4FD8` | 6.63 | 6.18 | 5.81 | Primary buttons, links, focus ring, selection |
-| `accent-hover` | `#1A43B8` | 8.27 | 7.72 | 7.25 | Primary button hover |
-| `accent-subtle` | `#E8EEFD` | | | | Selected row, selected tab, active nav item |
-| `accent-contrast` | `#FFFFFF` | | | | Text and icons on `accent` (6.63) |
-| `ok` | `#1E7B4F` | 5.25 | 4.90 | 4.60 | Safe, available, within target |
-| `ok-subtle` | `#E6F4EC` | | | | Ok badge background (4.63 against `ok`) |
-| `warn` | `#8A5A00` | 5.93 | 5.53 | 5.19 | Expiring, low stock, near target |
-| `warn-subtle` | `#FFF3D6` | | | | Warn badge background (5.37) |
-| `danger` | `#B42318` | 6.57 | 6.13 | 5.76 | Over target, quarantined, excursion, blocked |
-| `danger-subtle` | `#FDECEA` | | | | Danger badge and callout background (5.75) |
-| `danger-contrast` | `#FFFFFF` | | | | Text on `danger` (6.57) |
+| Tailwind token | Hex | Contrast on panel | Contrast on page | Use |
+| --- | --- | --- | --- | --- |
+| `surface-page` | `#F2F5F9` |  |  | App background |
+| `surface-panel` | `#FFFFFF` |  |  | Panels, tables, dialogs |
+| `surface-subtle` | `#E9EEF5` |  |  | Table headers, hover rows, inset areas |
+| `border` | `#DCE3EC` | 1.29 | 1.18 | Hairline dividers and panel outlines |
+| `border-strong` | `#757F94` | 4.02 | 3.68 | Control outlines on inputs and selects |
+| `text-primary` | `#0F1B2D` | 17.28 | 15.81 | Main text |
+| `text-secondary` | `#46536A` | 7.76 | 7.10 | Supporting text |
+| `text-tertiary` | `#5B687E` | 5.64 | 5.15 | Captions and units |
+| `action` | `#2152E0` | 6.27 | 5.74 | Primary buttons, links, focus ring, selection |
+| `action-hover` | `#1B44BD` | 8.05 | 7.36 | Primary button hover |
+| `action-subtle` | `#E6EDFD` |  |  | Selected row, selected tab, active nav item |
+| `action-contrast` | `#FFFFFF` | 6.27 | 6.27 | Text and icons on the action fill |
+| `ice` | `#0A90AF` | 3.74 | 3.42 | Live traces and markers (graphics only, 3:1) |
+| `ice-subtle` | `#DDF4FA` |  |  | Safe band and area fill base |
+| `ok` | `#167A4D` | 5.35 | 4.89 | Safe, available, within target |
+| `ok-subtle` | `#E3F5EB` |  |  | Ok badge background |
+| `warn` | `#8A5300` | 6.33 | 5.79 | Near limit, low stock, expiring |
+| `warn-subtle` | `#FFF1D0` |  |  | Warn badge background |
+| `danger` | `#B3261E` | 6.54 | 5.98 | Over target, quarantined, excursion, blocked |
+| `danger-subtle` | `#FDE9E7` |  |  | Danger badge and callout background |
+| `danger-contrast` | `#FFFFFF` | 6.54 | 6.54 | Text on the danger fill |
+| `ink-text` | `#E7EEF9` | 14.71 | 14.71 | Text on the ink sidebar |
+| `ink-muted` | `#A9B8D0` | 8.55 | 8.55 | Secondary text on the ink sidebar |
 
 Dark theme:
 
-| Tailwind token | Hex | Contrast on panel | Contrast on page | Contrast on subtle | Use |
-| --- | --- | --- | --- | --- | --- |
-| `surface-page` | `#0F1218` | | | | App background |
-| `surface-panel` | `#171B23` | | | | Panels, tables, dialogs |
-| `surface-subtle` | `#1E232D` | | | | Headers, hover rows, inert fills |
-| `border` | `#2A303C` | 1.30 | 1.42 | 1.19 | Dividers and outlines |
-| `border-strong` | `#626D82` | 3.31 | 3.60 | 3.02 | Control outlines |
-| `text-primary` | `#E8EBF0` | 14.43 | 15.69 | 13.18 | Main text |
-| `text-secondary` | `#AAB2C0` | 8.08 | 8.78 | 7.38 | Supporting text |
-| `text-tertiary` | `#8791A1` | 5.42 | 5.89 | 4.95 | Captions and units |
-| `accent` | `#8AA6FF` | 7.38 | 8.02 | 6.73 | Primary, links, focus, selection |
-| `accent-hover` | `#A8BEFF` | 9.42 | 10.24 | 8.60 | Primary button hover |
-| `accent-subtle` | `#1B2742` | | | | Selected row, selected tab, active nav |
-| `accent-contrast` | `#0F1218` | | | | Text on `accent` (8.02) |
-| `ok` | `#5CC796` | 8.27 | 8.99 | 7.55 | Safe, available |
-| `ok-subtle` | `#12301F` | | | | Ok badge background (6.85 against `ok`) |
-| `warn` | `#F2B84B` | 9.64 | 10.48 | 8.80 | Expiring, low stock |
-| `warn-subtle` | `#33240A` | | | | Warn badge background (8.40) |
-| `danger` | `#FF8A7A` | 7.53 | 8.19 | 6.88 | Over target, quarantined, excursion |
-| `danger-subtle` | `#3A1512` | | | | Danger badge and callout background (7.07) |
-| `danger-contrast` | `#0F1218` | | | | Text on `danger` (8.19) |
+| Tailwind token | Hex | Contrast on panel | Contrast on page | Use |
+| --- | --- | --- | --- | --- |
+| `surface-page` | `#0A1220` |  |  | App background |
+| `surface-panel` | `#101B2E` |  |  | Panels, tables, dialogs |
+| `surface-subtle` | `#1A2A44` |  |  | Headers, hover rows, inset areas |
+| `border` | `#243552` | 1.40 | 1.52 | Hairline dividers and outlines |
+| `border-strong` | `#6A7D9D` | 4.13 | 4.49 | Control outlines |
+| `text-primary` | `#E6ECF5` | 14.51 | 15.78 | Main text |
+| `text-secondary` | `#A9B6CB` | 8.41 | 9.14 | Supporting text |
+| `text-tertiary` | `#8392AA` | 5.46 | 5.94 | Captions and units |
+| `action` | `#7FA2FF` | 6.99 | 7.60 | Primary, links, focus, selection |
+| `action-hover` | `#A8BEFF` | 9.42 | 10.24 | Primary button hover |
+| `action-subtle` | `#182741` |  |  | Selected row, selected tab, active nav |
+| `action-contrast` | `#070D18` | 7.89 | 7.89 | Text on the action fill |
+| `ice` | `#3CC8E8` | 8.72 | 9.48 | Live traces and markers |
+| `ice-subtle` | `#10303B` |  |  | Safe band and area fill base |
+| `ok` | `#4FCB8E` | 8.43 | 9.16 | Safe, available |
+| `ok-subtle` | `#0F2D22` |  |  | Ok badge background |
+| `warn` | `#F0B94A` | 9.64 | 10.48 | Expiring, low stock |
+| `warn-subtle` | `#35290D` |  |  | Warn badge background |
+| `danger` | `#FF8B7E` | 7.59 | 8.25 | Over target, quarantined, excursion |
+| `danger-subtle` | `#3A1512` |  |  | Danger badge and callout background |
+| `danger-contrast` | `#070D18` | 8.56 | 8.56 | Text on the danger fill |
+| `ink-text` | `#E6ECF5` | 16.37 | 16.37 | Text on the ink sidebar |
+| `ink-muted` | `#93A3BD` | 7.61 | 7.61 | Secondary text on the ink sidebar |
 
 Every body-text pair is at or above 4.5:1. Every control outline, `border-strong`, is at or above 3:1, which is what WCAG 2.2 SC 1.4.11 asks for. `border` is a hairline divider only and is never the sole indicator of a control's boundary.
 
 ### 3.1 Rules
 
-- The accent is never a status color. A green button is never "done"; a red button is never "bad data".
+- The action colour is never a status colour. A green button is never "done"; a red button is never "bad data".
 - Status is never color alone. Every status carries an icon and a text label.
 - Danger red is reserved for out-of-range data and destructive actions. It is not an emphasis color.
 - No raw hex in components. The enforcement test in section 9 allows raw hex only in `src/styles/tokens.css` and `src/lib/chart-theme.ts`.
@@ -101,17 +109,18 @@ Every body-text pair is at or above 4.5:1. Every control outline, `border-strong
 
 ## 4. Typography
 
-**IBM Plex Sans** for interface text. **IBM Plex Mono** for identifiers only: batch numbers, MRN, prescription numbers, booking codes, SKU, fridge codes. Self-hosted through `@fontsource/ibm-plex-sans` and `@fontsource/ibm-plex-mono` so the GitHub Pages build makes no third-party font request.
+**IBM Plex Sans** for interface text and **IBM Plex Sans Condensed** for page titles and large figures. **IBM Plex Mono** for identifiers only: batch numbers, MRN, prescription numbers, booking codes, SKU, fridge codes. Self-hosted through `@fontsource` so the GitHub Pages build makes no third-party font request.
 
-| Utility | Size / line height | Weight | Use |
-| --- | --- | --- | --- |
-| `text-page-title` | 24 / 32 | 600 | Page title in the top bar |
-| `text-section-title` | 18 / 26 | 600 | Panel and section headings |
-| `text-subsection-title` | 14 / 20 | 600 | Named group inside a panel |
-| `text-body` | 14 / 20 | 400 | Body and table text |
-| `text-emphasis` | 14 / 20 | 600 | The cell that matters in a table row |
-| `text-caption` | 12 / 16 | 400 | Captions, helper text, units |
-| `text-figure` | 28 / 32 | 600, tabular | The one large number in an attention row or fridge tile |
+| Utility | Font | Size / line height | Weight | Use |
+| --- | --- | --- | --- | --- |
+| `text-page-title` | Condensed | 28 / 34 | 600 | Page title in the top bar |
+| `text-section-title` | Sans | 18 / 26 | 600 | Panel and section headings |
+| `text-subsection-title` | Sans | 14 / 20 | 600 | Named group inside a panel |
+| `text-body` | Sans | 14 / 20 | 400 | Body and table text |
+| `text-emphasis` | Sans | 14 / 20 | 600 | The cell that matters in a table row |
+| `text-caption` | Sans | 12 / 16 | 400 | Captions, helper text, units |
+| `text-figure` | Condensed | 28 / 32 | 600, tabular | The one large number in an attention row or fridge tile |
+| `text-figure-lg` | Condensed | 40 / 44 | 600, tabular | The current temperature on a cold-chain panel |
 
 Rules:
 
@@ -153,9 +162,9 @@ Three levels. One primary per view.
 
 | Level | Look | Use |
 | --- | --- | --- |
-| Primary | Filled `accent`, `accent-contrast` text, `rounded-control`, height 36 px (40 px in patient and doctor flows) | The single next action for this view |
+| Primary | Filled `action`, `action-contrast` text, `rounded-control`, height 36 px (40 px in patient and doctor flows) | The single next action for this view |
 | Secondary | 1 px `border-strong` outline, `text-primary`, transparent fill | Supporting actions: Reject, Cancel, Pause slot |
-| Tertiary | Text only, `accent` | Inline navigation: Back to queue, View items |
+| Tertiary | Text only, `action` | Inline navigation: Back to queue, View items |
 | Destructive | Filled `danger` or outlined in `danger`, always opens a confirmation dialog | Discard batch, Cancel booking, Reject prescription |
 
 Rules:
@@ -185,7 +194,7 @@ Rules:
 
 ### FilterChip
 
-A labelled count that is also the filter. `Submitted 1`, `Needs attention 1`, `Over target 2`. Height 32 px, `rounded-control`. Selected is `accent-subtle` with `accent` text and a 1 px `accent` outline. Unselected is `surface-panel` with `border`. No status hue on chips; a chip may carry one small status dot when it stands for a risk category.
+A labelled count that is also the filter. `Submitted 1`, `Needs attention 1`, `Over target 2`. Height 32 px, `rounded-control`. Selected is `action-subtle` with `action` text and a 1 px `action` outline. Unselected is `surface-panel` with `border`. No status hue on chips; a chip may carry one small status dot when it stands for a risk category.
 
 ### StageHeader
 
@@ -218,7 +227,7 @@ Same rules as `SlaIndicator`, no icon duplication: icon at the left of the text,
 ### FormField
 
 - Label above the control, `text-body`, `text-primary`. Required fields say "required" in the label text. No asterisk-only marking.
-- Control outline is `border-strong` at rest, `accent` at focus with a 2 px offset focus ring, `danger` when invalid.
+- Control outline is `border-strong` at rest, `action` at focus with a 2 px offset focus ring, `danger` when invalid.
 - Helper text only when the field needs it, `text-caption`, `text-tertiary`.
 - Inline validation sits directly under the field, plain language, announced through `aria-describedby` and `role="alert"`.
 - Keyboard order matches visual order.
@@ -418,7 +427,7 @@ Three Vitest suites and two browser probes check the rules a machine can check. 
 ## 11. Accessibility and responsiveness
 
 - WCAG 2.2 AA in both themes. The contrast figures in section 3 are the test target.
-- Visible focus ring: 2 px `accent` outline with 2 px offset on every interactive element.
+- Visible focus ring: 2 px `action` outline with 2 px offset on every interactive element.
 - Icon-only buttons carry an accessible name.
 - Meaning never depends on color alone. Status always carries text.
 - Tap targets 44 px minimum on touch screens, which covers the patient and doctor flows.
@@ -434,17 +443,17 @@ Three Vitest suites and two browser probes check the rules a machine can check. 
 
 Each line is a deliberate change, with the reason and the check that keeps it honest.
 
-| # | DESIGN.md says | This build uses | Reason |
+| # | DESIGN.md v2 says | This build uses | Reason |
 | --- | --- | --- | --- |
-| 1 | `text-tertiary` is `#6B7483` | `#656D7B` | `#6B7483` measures 4.40:1 on `surface-page`, under the 4.5:1 that DESIGN.md section 5.1 requires for body text. `#656D7B` measures 4.87:1 on page, 5.22:1 on panel |
-| 2 | Border is `#D9DDE5` for dividers and outlines | Added `border-strong` `#7A8496` for control outlines | `#D9DDE5` is 1.27:1 against the page, so an input boundary cannot be perceived. `#7A8496` is 3.52:1 on page, 3.77:1 on panel, meeting WCAG 2.2 SC 1.4.11 |
-| 3 | Dark theme lists foreground status colors only | Added dark `*-subtle` backgrounds, plus `accent-subtle`, `accent-hover`, `border-strong` | A badge needs a background to sit on. Measured: dark ok 6.85, warn 8.40, danger 7.07, accent 6.34 against their own subtle surfaces |
-| 4 | StatusBadge has a subtle background | Removed the border, added an optional icon, limited to four families | A border on a subtle fill adds no information and competes with the table's own grid. Four families maps every status in the app; seven hues did not |
-| 5 | Sidebar about 232 px | 232 px exactly | Numerator is "about", so 232 is inside it and matches the stated figure |
-| 6 | Self-host fonts through `@fontsource` | `@fontsource/ibm-plex-sans` and `@fontsource/ibm-plex-mono`, Google Fonts link removed from `index.html` | Needed for the GitHub Pages sandbox to make no third-party request. Both packages resolve on npm (5.3.1 and 5.3.2) |
-| 7 | Simulation control only on Analytics and Cold chain | Also a "Reset demo" item in the user menu | The sandbox banner used to be the only way back to a clean state. Removing the banner everywhere would strand a reviewer mid-excursion. One placement addition, no per-page controls |
-| 8 | Interfaces language rule is "one language" | English, with Indonesian domain terms in parentheses on first use | Agreed with the project owner. Keeps the vocabulary a pharmacist recognises without mixing languages mid-sentence |
-| 9 | Known issue 13 wants a non-teal identity | Accent is a deep clinical blue `#1F4FD8` (light) and `#8AA6FF` (dark) | The accent must be distinguishable from the ok green used for "within range" and "available", so a green accent is out. Blue reads as informational rather than status |
+| 1 | `border-strong` is `#7F8CA1` | `#757F94` | `#7F8CA1` passes at 3.11:1 on the page but sits close to the floor, and 3.4:1 on a panel. `#757F94` is a little darker and measures 3.68:1 on page and 4.02:1 on panel, keeping a control outline comfortably above 3:1 in both |
+| 2 | `ice` is `#0A9DBF` | `#0A90AF` | `#0A9DBF` measures 2.92:1 on the page, under the 3:1 for a meaningful graphic. `#0A90AF` measures 3.42:1 on page and 3.74:1 on panel, and stays a single cyan |
+| 3 | Dark `action-subtle` is a quiet selection fill | `#182741` | A selected queue row carries the patient MRN in `text-tertiary`. Against `#1B2D4D` that pair measured 4.35:1; against `#182741` it is 4.74:1 |
+| 4 | Badges pair a subtle fill with a status colour | No border, optional icon, four families | A border on a subtle fill adds no information and competes with the table grid. Four families map every status in the app; seven hues did not |
+| 5 | Sidebar is 240 px expanded, 64 px compact | 232 px expanded, 64 px compact | The 240 px in the guide includes the 8 px outer padding on the navigation column; the content column is 232 px. Compact is exactly 64 px |
+| 6 | Self-host fonts through `@fontsource` | IBM Plex Sans, IBM Plex Sans Condensed, IBM Plex Mono, self-hosted, latin subset only | Needed for the GitHub Pages build to make no third-party request. Only the weights in use are imported |
+| 7 | The simulation control appears on Analytics and Cold chain | Also a "Reset demo" item in the user menu | Removing the permanent demo banner everywhere would otherwise strand a reviewer mid-excursion. One placement addition, no per-page controls |
+| 8 | One interface language | English, with Indonesian domain terms in parentheses on first use | Agreed with the project owner. Keeps the vocabulary a pharmacist recognises without mixing languages mid-sentence |
+| 9 | Primary action is a deep clinical blue | `#2152E0` light and `#7FA2FF` dark | The action colour must stay distinguishable from the ok green used for "within range", so a green action is out. Blue reads as informational rather than status |
 
 Nothing else changes. Every other value, component rule, and copy rule follows `DESIGN.md` as written.
 
