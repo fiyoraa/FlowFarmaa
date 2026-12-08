@@ -26,13 +26,13 @@ Default theme is light. Dark is an option behind the top-bar toggle. Clinical wo
 
 What that rules out, and what we do instead:
 
-| Ruled out | Ruled in |
-| --- | --- |
-| Four equal KPI tiles | An attention strip: the two or three things that need action, each linking to where it is fixed |
-| Equal-width kanban columns | One grouped list with sticky stage headers, sorted by urgency |
-| One action color on everything | Action blue for primary actions and selection. Status colors only for status |
-| Rounded cards with an icon in the corner | A table for records, a card for a distinct object, a timeline for a sequence |
-| Decorative icons and number markers | Icons only where they carry meaning, numbers only on real sequences |
+| Ruled out                                | Ruled in                                                                                        |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Four equal KPI tiles                     | An attention strip: the two or three things that need action, each linking to where it is fixed |
+| Equal-width kanban columns               | One grouped list with sticky stage headers, sorted by urgency                                   |
+| One action color on everything           | Action blue for primary actions and selection. Status colors only for status                    |
+| Rounded cards with an icon in the corner | A table for records, a card for a distinct object, a timeline for a sequence                    |
+| Decorative icons and number markers      | Icons only where they carry meaning, numbers only on real sequences                             |
 
 ---
 
@@ -42,59 +42,59 @@ Defined once in `apps/web/src/styles/tokens.css` as CSS custom properties on `:r
 
 Light theme, measured against the surface each foreground sits on:
 
-| Tailwind token | Hex | Contrast on panel | Contrast on page | Use |
-| --- | --- | --- | --- | --- |
-| `surface-page` | `#F2F5F9` |  |  | App background |
-| `surface-panel` | `#FFFFFF` |  |  | Panels, tables, dialogs |
-| `surface-subtle` | `#E9EEF5` |  |  | Table headers, hover rows, inset areas |
-| `border` | `#DCE3EC` | 1.29 | 1.18 | Hairline dividers and panel outlines |
-| `border-strong` | `#757F94` | 4.02 | 3.68 | Control outlines on inputs and selects |
-| `text-primary` | `#0F1B2D` | 17.28 | 15.81 | Main text |
-| `text-secondary` | `#46536A` | 7.76 | 7.10 | Supporting text |
-| `text-tertiary` | `#5B687E` | 5.64 | 5.15 | Captions and units |
-| `action` | `#2152E0` | 6.27 | 5.74 | Primary buttons, links, focus ring, selection |
-| `action-hover` | `#1B44BD` | 8.05 | 7.36 | Primary button hover |
-| `action-subtle` | `#E6EDFD` |  |  | Selected row, selected tab, active nav item |
-| `action-contrast` | `#FFFFFF` | 6.27 | 6.27 | Text and icons on the action fill |
-| `ice` | `#0A90AF` | 3.74 | 3.42 | Live traces and markers (graphics only, 3:1) |
-| `ice-subtle` | `#DDF4FA` |  |  | Safe band and area fill base |
-| `ok` | `#167A4D` | 5.35 | 4.89 | Safe, available, within target |
-| `ok-subtle` | `#E3F5EB` |  |  | Ok badge background |
-| `warn` | `#8A5300` | 6.33 | 5.79 | Near limit, low stock, expiring |
-| `warn-subtle` | `#FFF1D0` |  |  | Warn badge background |
-| `danger` | `#B3261E` | 6.54 | 5.98 | Over target, quarantined, excursion, blocked |
-| `danger-subtle` | `#FDE9E7` |  |  | Danger badge and callout background |
-| `danger-contrast` | `#FFFFFF` | 6.54 | 6.54 | Text on the danger fill |
-| `ink-text` | `#E7EEF9` | 14.71 | 14.71 | Text on the ink sidebar |
-| `ink-muted` | `#A9B8D0` | 8.55 | 8.55 | Secondary text on the ink sidebar |
+| Tailwind token    | Hex       | Contrast on panel | Contrast on page | Use                                           |
+| ----------------- | --------- | ----------------- | ---------------- | --------------------------------------------- |
+| `surface-page`    | `#F2F5F9` |                   |                  | App background                                |
+| `surface-panel`   | `#FFFFFF` |                   |                  | Panels, tables, dialogs                       |
+| `surface-subtle`  | `#E9EEF5` |                   |                  | Table headers, hover rows, inset areas        |
+| `border`          | `#DCE3EC` | 1.29              | 1.18             | Hairline dividers and panel outlines          |
+| `border-strong`   | `#757F94` | 4.02              | 3.68             | Control outlines on inputs and selects        |
+| `text-primary`    | `#0F1B2D` | 17.28             | 15.81            | Main text                                     |
+| `text-secondary`  | `#46536A` | 7.76              | 7.10             | Supporting text                               |
+| `text-tertiary`   | `#5B687E` | 5.64              | 5.15             | Captions and units                            |
+| `action`          | `#2152E0` | 6.27              | 5.74             | Primary buttons, links, focus ring, selection |
+| `action-hover`    | `#1B44BD` | 8.05              | 7.36             | Primary button hover                          |
+| `action-subtle`   | `#E6EDFD` |                   |                  | Selected row, selected tab, active nav item   |
+| `action-contrast` | `#FFFFFF` | 6.27              | 6.27             | Text and icons on the action fill             |
+| `ice`             | `#0A90AF` | 3.74              | 3.42             | Live traces and markers (graphics only, 3:1)  |
+| `ice-subtle`      | `#DDF4FA` |                   |                  | Safe band and area fill base                  |
+| `ok`              | `#167A4D` | 5.35              | 4.89             | Safe, available, within target                |
+| `ok-subtle`       | `#E3F5EB` |                   |                  | Ok badge background                           |
+| `warn`            | `#8A5300` | 6.33              | 5.79             | Near limit, low stock, expiring               |
+| `warn-subtle`     | `#FFF1D0` |                   |                  | Warn badge background                         |
+| `danger`          | `#B3261E` | 6.54              | 5.98             | Over target, quarantined, excursion, blocked  |
+| `danger-subtle`   | `#FDE9E7` |                   |                  | Danger badge and callout background           |
+| `danger-contrast` | `#FFFFFF` | 6.54              | 6.54             | Text on the danger fill                       |
+| `ink-text`        | `#E7EEF9` | 14.71             | 14.71            | Text on the ink sidebar                       |
+| `ink-muted`       | `#A9B8D0` | 8.55              | 8.55             | Secondary text on the ink sidebar             |
 
 Dark theme:
 
-| Tailwind token | Hex | Contrast on panel | Contrast on page | Use |
-| --- | --- | --- | --- | --- |
-| `surface-page` | `#0A1220` |  |  | App background |
-| `surface-panel` | `#101B2E` |  |  | Panels, tables, dialogs |
-| `surface-subtle` | `#1A2A44` |  |  | Headers, hover rows, inset areas |
-| `border` | `#243552` | 1.40 | 1.52 | Hairline dividers and outlines |
-| `border-strong` | `#6A7D9D` | 4.13 | 4.49 | Control outlines |
-| `text-primary` | `#E6ECF5` | 14.51 | 15.78 | Main text |
-| `text-secondary` | `#A9B6CB` | 8.41 | 9.14 | Supporting text |
-| `text-tertiary` | `#8392AA` | 5.46 | 5.94 | Captions and units |
-| `action` | `#7FA2FF` | 6.99 | 7.60 | Primary, links, focus, selection |
-| `action-hover` | `#A8BEFF` | 9.42 | 10.24 | Primary button hover |
-| `action-subtle` | `#182741` |  |  | Selected row, selected tab, active nav |
-| `action-contrast` | `#070D18` | 7.89 | 7.89 | Text on the action fill |
-| `ice` | `#3CC8E8` | 8.72 | 9.48 | Live traces and markers |
-| `ice-subtle` | `#10303B` |  |  | Safe band and area fill base |
-| `ok` | `#4FCB8E` | 8.43 | 9.16 | Safe, available |
-| `ok-subtle` | `#0F2D22` |  |  | Ok badge background |
-| `warn` | `#F0B94A` | 9.64 | 10.48 | Expiring, low stock |
-| `warn-subtle` | `#35290D` |  |  | Warn badge background |
-| `danger` | `#FF8B7E` | 7.59 | 8.25 | Over target, quarantined, excursion |
-| `danger-subtle` | `#3A1512` |  |  | Danger badge and callout background |
-| `danger-contrast` | `#070D18` | 8.56 | 8.56 | Text on the danger fill |
-| `ink-text` | `#E6ECF5` | 16.37 | 16.37 | Text on the ink sidebar |
-| `ink-muted` | `#93A3BD` | 7.61 | 7.61 | Secondary text on the ink sidebar |
+| Tailwind token    | Hex       | Contrast on panel | Contrast on page | Use                                    |
+| ----------------- | --------- | ----------------- | ---------------- | -------------------------------------- |
+| `surface-page`    | `#0A1220` |                   |                  | App background                         |
+| `surface-panel`   | `#101B2E` |                   |                  | Panels, tables, dialogs                |
+| `surface-subtle`  | `#1A2A44` |                   |                  | Headers, hover rows, inset areas       |
+| `border`          | `#243552` | 1.40              | 1.52             | Hairline dividers and outlines         |
+| `border-strong`   | `#6A7D9D` | 4.13              | 4.49             | Control outlines                       |
+| `text-primary`    | `#E6ECF5` | 14.51             | 15.78            | Main text                              |
+| `text-secondary`  | `#A9B6CB` | 8.41              | 9.14             | Supporting text                        |
+| `text-tertiary`   | `#8392AA` | 5.46              | 5.94             | Captions and units                     |
+| `action`          | `#7FA2FF` | 6.99              | 7.60             | Primary, links, focus, selection       |
+| `action-hover`    | `#A8BEFF` | 9.42              | 10.24            | Primary button hover                   |
+| `action-subtle`   | `#182741` |                   |                  | Selected row, selected tab, active nav |
+| `action-contrast` | `#070D18` | 7.89              | 7.89             | Text on the action fill                |
+| `ice`             | `#3CC8E8` | 8.72              | 9.48             | Live traces and markers                |
+| `ice-subtle`      | `#10303B` |                   |                  | Safe band and area fill base           |
+| `ok`              | `#4FCB8E` | 8.43              | 9.16             | Safe, available                        |
+| `ok-subtle`       | `#0F2D22` |                   |                  | Ok badge background                    |
+| `warn`            | `#F0B94A` | 9.64              | 10.48            | Expiring, low stock                    |
+| `warn-subtle`     | `#35290D` |                   |                  | Warn badge background                  |
+| `danger`          | `#FF8B7E` | 7.59              | 8.25             | Over target, quarantined, excursion    |
+| `danger-subtle`   | `#3A1512` |                   |                  | Danger badge and callout background    |
+| `danger-contrast` | `#070D18` | 8.56              | 8.56             | Text on the danger fill                |
+| `ink-text`        | `#E6ECF5` | 16.37             | 16.37            | Text on the ink sidebar                |
+| `ink-muted`       | `#93A3BD` | 7.61              | 7.61             | Secondary text on the ink sidebar      |
 
 Every body-text pair is at or above 4.5:1. Every control outline, `border-strong`, is at or above 3:1, which is what WCAG 2.2 SC 1.4.11 asks for. `border` is a hairline divider only and is never the sole indicator of a control's boundary.
 
@@ -111,16 +111,16 @@ Every body-text pair is at or above 4.5:1. Every control outline, `border-strong
 
 **IBM Plex Sans** for interface text and **IBM Plex Sans Condensed** for page titles and large figures. **IBM Plex Mono** for identifiers only: batch numbers, MRN, prescription numbers, booking codes, SKU, fridge codes. Self-hosted through `@fontsource` so the GitHub Pages build makes no third-party font request.
 
-| Utility | Font | Size / line height | Weight | Use |
-| --- | --- | --- | --- | --- |
-| `text-page-title` | Condensed | 28 / 34 | 600 | Page title in the top bar |
-| `text-section-title` | Sans | 18 / 26 | 600 | Panel and section headings |
-| `text-subsection-title` | Sans | 14 / 20 | 600 | Named group inside a panel |
-| `text-body` | Sans | 14 / 20 | 400 | Body and table text |
-| `text-emphasis` | Sans | 14 / 20 | 600 | The cell that matters in a table row |
-| `text-caption` | Sans | 12 / 16 | 400 | Captions, helper text, units |
-| `text-figure` | Condensed | 28 / 32 | 600, tabular | The one large number in an attention row or fridge tile |
-| `text-figure-lg` | Condensed | 40 / 44 | 600, tabular | The current temperature on a cold-chain panel |
+| Utility                 | Font      | Size / line height | Weight       | Use                                                     |
+| ----------------------- | --------- | ------------------ | ------------ | ------------------------------------------------------- |
+| `text-page-title`       | Condensed | 28 / 34            | 600          | Page title in the top bar                               |
+| `text-section-title`    | Sans      | 18 / 26            | 600          | Panel and section headings                              |
+| `text-subsection-title` | Sans      | 14 / 20            | 600          | Named group inside a panel                              |
+| `text-body`             | Sans      | 14 / 20            | 400          | Body and table text                                     |
+| `text-emphasis`         | Sans      | 14 / 20            | 600          | The cell that matters in a table row                    |
+| `text-caption`          | Sans      | 12 / 16            | 400          | Captions, helper text, units                            |
+| `text-figure`           | Condensed | 28 / 32            | 600, tabular | The one large number in an attention row or fridge tile |
+| `text-figure-lg`        | Condensed | 40 / 44            | 600, tabular | The current temperature on a cold-chain panel           |
 
 Rules:
 
@@ -133,22 +133,34 @@ Rules:
 
 ## 5. Spacing, radius, elevation, motion
 
-**Spacing.** 4 px base. Allowed steps: `1` (4), `2` (8), `3` (12), `4` (16), `6` (24), `8` (32), `12` (48). Nothing in between. `gap-*` follows the same set. Panel padding is `6` (24). Dense table cell padding is `px-3 py-2` (12 / 8). Page gutter is `4` (16) on phones, `6` (24) above 640 px.
+**Spacing.** 4 px base. The scale in use is `1` (4), `2` (8), `3` (12), `4` (16), `5` (20), `6` (24), `8` (32), `12` (48). Tighter groups keep 4 and 8 inside them; groups sit 24 to 32 apart. Nested control internals (a badge inside a line of text, the gap between an icon and its label, a count bubble's side padding) use the half steps `0.5` (2) and `1.5` (6) because the scale cannot express a 2 px optical gap. Those half steps are the only exception and never appear on a layout container. Panel padding is `4` (16) on phones and `6` (24) above 640 px. Dense table cell padding is `px-3 py-2` (12 / 8). Page gutter is `4` (16) on phones, `6` (24) above 640 px.
 
 **Radius by role.**
 
-| Role | Radius | Tailwind |
-| --- | --- | --- |
-| Buttons, inputs, badges, chips | 4 px | `rounded-control` |
-| Panels, cards, dialogs, tables | 8 px | `rounded-panel` |
-| Table cells and row groups | 0 | none |
-| Pills (count bubbles, avatars) | 9999 px | `rounded-full` (allowed only for circles and count bubbles) |
+| Role                       | Radius  | Tailwind                                        |
+| -------------------------- | ------- | ----------------------------------------------- |
+| Buttons, inputs            | 8 px    | `rounded-control`                               |
+| Badges                     | 6 px    | `rounded-badge`                                 |
+| Filter chips               | pill    | `rounded-full`                                  |
+| Panels, cards              | 12 px   | `rounded-panel`                                 |
+| Dialogs, drawers           | 16 px   | `rounded-dialog`                                |
+| Table cells inside a panel | 0       | none                                            |
+| Count bubbles and avatars  | 9999 px | `rounded-full` (circles and count bubbles only) |
 
-**Elevation.** Panels are flat with a 1 px `border`. Shadows appear only on overlays: menus, dialogs, toasts. That is `shadow-overlay`, a single token.
+**Elevation.** Four layers, each a tinted-ink shadow, never coloured and never neon.
 
-**Row height.** 40 px in dense pharmacist and admin tables. 48 px minimum where a row or control is a touch target.
+| Layer   | Token            | Use                                                                   |
+| ------- | ---------------- | --------------------------------------------------------------------- |
+| Page    | none             | The page background                                                   |
+| Rest    | `shadow-rest`    | Panels: a `border`, `shadow-rest`, and the `panel-highlight` top edge |
+| Raised  | `shadow-raised`  | The selected card or the active row group on scroll                   |
+| Overlay | `shadow-overlay` | Menus, dialogs, drawers, the command palette, toasts                  |
 
-**Motion.** 120 to 200 ms, ease-out, for open, close, expand, and confirm. No scroll-triggered animation. No hover lift. Row hover is a `surface-subtle` background change. Everything non-essential is disabled under `prefers-reduced-motion: reduce`.
+Dark theme relies on border and a one-step lighter surface per layer rather than a heavy shadow.
+
+**Row height.** 44 px comfortable and 36 px compact in tables. 40 px minimum for a navigation item. 44 px minimum where a row or control is a touch target.
+
+**Motion.** 120 ms for hover, press and focus; 200 ms for state changes, menus and toggles; 320 ms for drawers, dialogs and route transitions; 600 ms for a chart drawing once on load. Ease-out for entry. Motion only explains a change: no scroll-triggered animation, no looping decoration, no hover lift on every card. A row update is a brief highlight, not a permanent tint. Every animation has a reduced-motion path that switches to instant or opacity only.
 
 ---
 
@@ -160,31 +172,31 @@ Each block gives the anatomy, the states, and the rule that must not be broken.
 
 Three levels. One primary per view.
 
-| Level | Look | Use |
-| --- | --- | --- |
-| Primary | Filled `action`, `action-contrast` text, `rounded-control`, height 36 px (40 px in patient and doctor flows) | The single next action for this view |
-| Secondary | 1 px `border-strong` outline, `text-primary`, transparent fill | Supporting actions: Reject, Cancel, Pause slot |
-| Tertiary | Text only, `action` | Inline navigation: Back to queue, View items |
-| Destructive | Filled `danger` or outlined in `danger`, always opens a confirmation dialog | Discard batch, Cancel booking, Reject prescription |
+| Level       | Look                                                                                                         | Use                                                |
+| ----------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------- |
+| Primary     | Filled `action`, `action-contrast` text, `rounded-control`, height 36 px (40 px in patient and doctor flows) | The single next action for this view               |
+| Secondary   | 1 px `border-strong` outline, `text-primary`, transparent fill                                               | Supporting actions: Reject, Cancel, Pause slot     |
+| Tertiary    | Text only, `action`                                                                                          | Inline navigation: Back to queue, View items       |
+| Destructive | Filled `danger` or outlined in `danger`, always opens a confirmation dialog                                  | Discard batch, Cancel booking, Reject prescription |
 
 Rules:
 
 - The label states the result. "Verify and reserve stock", not "Submit". "Dispense medication", not "Continue".
 - A disabled primary says why in adjacent text, never only by fading. For example, the controlled-drug dispense button sits above the line "A second pharmacist must approve before dispensing."
-- Loading state replaces the label with a progress verb ("Verifying and reserving...") and keeps the width stable.
+- Loading state replaces the label with a progress verb ("Verifying and reserving") and keeps the width stable.
 
 ### StatusBadge
 
-Anatomy: optional 12 px icon, label, `rounded-control`, 24 px tall, 10 px horizontal padding, `text-caption` sized at 12 px, foreground on its subtle background.
+Anatomy: optional 12 px icon, label, `rounded-badge`, 24 px tall, 8 px horizontal padding, `text-caption` sized at 12 px, foreground on its subtle background.
 
 Allowed status families and what they mean:
 
-| Family | Foreground / background | Icon | Examples |
-| --- | --- | --- | --- |
-| Ok | `ok` / `ok-subtle` | Check or circle-check | Within range, Available, Ready for pickup |
-| Warn | `warn` / `warn-subtle` | Triangle-alert | Expiring in 45 days, Low stock, Near target, No-show |
-| Danger | `danger` / `danger-subtle` | Octagon or circle-alert | Out of range, Quarantined, Over target, Needs attention, Rejected |
-| Neutral | `text-secondary` / `surface-subtle` | none | Dispensed, Cancelled, Expired, Inactive |
+| Family  | Foreground / background             | Icon                    | Examples                                                          |
+| ------- | ----------------------------------- | ----------------------- | ----------------------------------------------------------------- |
+| Ok      | `ok` / `ok-subtle`                  | Check or circle-check   | Within range, Available, Ready for pickup                         |
+| Warn    | `warn` / `warn-subtle`              | Triangle-alert          | Expiring in 45 days, Low stock, Near target, No-show              |
+| Danger  | `danger` / `danger-subtle`          | Octagon or circle-alert | Out of range, Quarantined, Over target, Needs attention, Rejected |
+| Neutral | `text-secondary` / `surface-subtle` | none                    | Dispensed, Cancelled, Expired, Inactive                           |
 
 Rules:
 
@@ -255,7 +267,7 @@ A full-width callout inside the content column, `rounded-panel`, 1 px border in 
 
 ### EmptyState
 
-One sentence about what is missing, one sentence about when it will appear, at most one action. Centered, no illustration. Example: "No prescriptions waiting. New prescriptions appear here as doctors submit them."
+One sentence about what is missing, one sentence about when it will appear, at most one action, and a geometric spot illustration in ink and ice (vial, blister pack, thermometer, clipboard). No mascots, no stock art. Example: "No prescriptions waiting. New prescriptions appear here as doctors submit them."
 
 ### Skeleton
 
@@ -284,7 +296,7 @@ One line when nothing needs attention: "Nothing needs attention today."
 
 ### Timeline
 
-A horizontal stepper for the patient prescription view: five steps, current step stated in text below the label, past steps checked, future steps muted. At 390 px it becomes a vertical list of five rows so nothing scrolls sideways.
+A five-step tracker for the patient prescription view: current step emphasised in text and shape, past steps checked, future steps muted, a progress line that fills. At 390 px it becomes a vertical list of five rows so nothing scrolls sideways.
 
 ### FefoTable
 
@@ -292,11 +304,11 @@ Small table inside the verification screen. Columns: Batch (mono), Expiry, Reser
 
 ### FridgeRow
 
-One row per refrigerator: code in mono, name as secondary text, current temperature at `text-figure` with tabular numerals, safe range, status badge with text ("Out of range for 12 min"), last reading time. Clicking a row selects that fridge for the chart below. Status is never color alone.
+One panel per refrigerator: code in mono, name as secondary text, current temperature at `text-figure-lg` with tabular numerals, a thermal strip with the safe band, tick marks and a live marker, a status badge with text ("Out of range for 12 min"), and the last reading time. Beyond the safe range the strip is hatched. Below, a live trace with an ice area fill, the safe band, and the excursion period hatched and labelled directly. Clicking a panel selects that fridge for the chart. Status is never colour alone.
 
 ### ChartFrame
 
-The wrapper every chart uses. Title, optional subtitle, a 16:9 or 2:1 plot area, optional text summary underneath. Axis dates as "Dec 4", times as "18:46", four to six ticks. Target lines labelled at the right edge of the plot, never on top of the data. A text summary under every chart, for example "Waiting time stayed under target on 9 of 14 days."
+The wrapper every chart uses. Title, optional subtitle, optional action in the header, a bounded plot area, and a one-sentence text summary underneath. Axis dates as "Dec 4", times as "18:46", four to six ticks. Target lines labelled at the right edge of the plot, never on top of the data. Charts draw once on load over 600 ms and show the final state under reduced motion. Summary example: "Waiting time stayed within 30 min on 9 of 14 days."
 
 ### EnumLabel maps
 
@@ -306,36 +318,36 @@ One module, `src/lib/labels.ts`, converts every enum to a human string. Componen
 
 ## 7. Enum to label map
 
-| Enum | Human label | Badge family |
-| --- | --- | --- |
-| `SUBMITTED` | Submitted | Neutral (stage header, not badge) |
-| `VERIFIED` | Verified | Neutral |
-| `PREPARING` | Preparing | Neutral |
-| `READY` | Ready for pickup | Ok |
-| `DISPENSED` | Dispensed | Neutral |
-| `NEEDS_ATTENTION` | Needs attention | Danger |
-| `REJECTED` | Rejected | Danger |
-| `CANCELLED` | Cancelled | Neutral |
-| `EXPIRED` | Expired | Neutral |
-| `AVAILABLE` | Available | Ok |
-| `QUARANTINED` | Quarantined | Danger |
-| `DEPLETED` | Depleted | Neutral |
-| `CONFIRMED` | Confirmed | Neutral |
-| `CHECKED_IN` | Checked in | Neutral |
-| `COMPLETED` | Completed | Neutral |
-| `NO_SHOW` | No show | Warn |
-| `RECEIVE` | Received | Neutral |
-| `RESERVE` | Reserved | Neutral |
-| `RELEASE` | Released | Neutral |
-| `ADJUST` | Adjusted | Neutral |
-| `DISCARD` | Discarded | Neutral |
-| `MILD`, `MINOR` | Mild | Neutral |
-| `MODERATE` | Moderate | Warn |
-| `SEVERE`, `MAJOR` | Severe | Danger |
-| `ACTIVE` (excursion) | Active | Danger |
-| `RESOLVED` | Resolved | Neutral |
-| `STOCK_OUT` | Stock out | Danger |
-| `LOW_STOCK` | Low stock | Warn |
+| Enum                 | Human label      | Badge family                      |
+| -------------------- | ---------------- | --------------------------------- |
+| `SUBMITTED`          | Submitted        | Neutral (stage header, not badge) |
+| `VERIFIED`           | Verified         | Neutral                           |
+| `PREPARING`          | Preparing        | Neutral                           |
+| `READY`              | Ready for pickup | Ok                                |
+| `DISPENSED`          | Dispensed        | Neutral                           |
+| `NEEDS_ATTENTION`    | Needs attention  | Danger                            |
+| `REJECTED`           | Rejected         | Danger                            |
+| `CANCELLED`          | Cancelled        | Neutral                           |
+| `EXPIRED`            | Expired          | Neutral                           |
+| `AVAILABLE`          | Available        | Ok                                |
+| `QUARANTINED`        | Quarantined      | Danger                            |
+| `DEPLETED`           | Depleted         | Neutral                           |
+| `CONFIRMED`          | Confirmed        | Neutral                           |
+| `CHECKED_IN`         | Checked in       | Neutral                           |
+| `COMPLETED`          | Completed        | Neutral                           |
+| `NO_SHOW`            | No show          | Warn                              |
+| `RECEIVE`            | Received         | Neutral                           |
+| `RESERVE`            | Reserved         | Neutral                           |
+| `RELEASE`            | Released         | Neutral                           |
+| `ADJUST`             | Adjusted         | Neutral                           |
+| `DISCARD`            | Discarded        | Neutral                           |
+| `MILD`, `MINOR`      | Mild             | Neutral                           |
+| `MODERATE`           | Moderate         | Warn                              |
+| `SEVERE`, `MAJOR`    | Severe           | Danger                            |
+| `ACTIVE` (excursion) | Active           | Danger                            |
+| `RESOLVED`           | Resolved         | Neutral                           |
+| `STOCK_OUT`          | Stock out        | Danger                            |
+| `LOW_STOCK`          | Low stock        | Warn                              |
 
 Type names, form names, and unit names ("Tablet", "Vial pen") also come from this module.
 
@@ -345,23 +357,23 @@ Type names, form names, and unit names ("Tablet", "Vial pen") also come from thi
 
 One name per page, used in the navigation, the page title, and the browser tab (`<name>. FlowFarmaa`).
 
-| Route | Navigation and title | Browser tab |
-| --- | --- | --- |
-| `/login` | Sign in | Sign in. FlowFarmaa |
-| `/register` | Register | Register. FlowFarmaa |
-| `/pharmacist` | Prescription queue | Prescription queue. FlowFarmaa |
+| Route                           | Navigation and title  | Browser tab                           |
+| ------------------------------- | --------------------- | ------------------------------------- |
+| `/login`                        | Sign in               | Sign in. FlowFarmaa                   |
+| `/register`                     | Register              | Register. FlowFarmaa                  |
+| `/pharmacist`                   | Prescription queue    | Prescription queue. FlowFarmaa        |
 | `/pharmacist/prescriptions/:id` | Prescription (number) | Prescription RX-2026-0101. FlowFarmaa |
-| `/pharmacist/pickups` | Counter pickups | Counter pickups. FlowFarmaa |
-| `/admin/dashboard` | Analytics | Analytics. FlowFarmaa |
-| `/admin/cold-chain` | Cold chain | Cold chain. FlowFarmaa |
-| `/admin/drugs` | Drug formulary | Drug formulary. FlowFarmaa |
-| `/admin/batches` | Inventory | Inventory. FlowFarmaa |
-| `/admin/ledger` | Stock ledger | Stock ledger. FlowFarmaa |
-| `/admin/pickup` | Counters and slots | Counters and slots. FlowFarmaa |
-| `/patient` | My prescriptions | My prescriptions. FlowFarmaa |
-| `/doctor` | My prescriptions | My prescriptions. FlowFarmaa |
-| `/doctor/new` | New prescription | New prescription. FlowFarmaa |
-| `/notifications` | Notifications | Notifications. FlowFarmaa |
+| `/pharmacist/pickups`           | Counter pickups       | Counter pickups. FlowFarmaa           |
+| `/admin/dashboard`              | Analytics             | Analytics. FlowFarmaa                 |
+| `/admin/cold-chain`             | Cold chain            | Cold chain. FlowFarmaa                |
+| `/admin/drugs`                  | Drug formulary        | Drug formulary. FlowFarmaa            |
+| `/admin/batches`                | Inventory             | Inventory. FlowFarmaa                 |
+| `/admin/ledger`                 | Stock ledger          | Stock ledger. FlowFarmaa              |
+| `/admin/pickup`                 | Counters and slots    | Counters and slots. FlowFarmaa        |
+| `/patient`                      | My prescriptions      | My prescriptions. FlowFarmaa          |
+| `/doctor`                       | My prescriptions      | My prescriptions. FlowFarmaa          |
+| `/doctor/new`                   | New prescription      | New prescription. FlowFarmaa          |
+| `/notifications`                | Notifications         | Notifications. FlowFarmaa             |
 
 Navigation groups, sentence case: Pharmacist sees "Dispensary". Admin sees "Operations" and "Dispensary". Patient sees "My care". Doctor sees "Prescribing".
 
@@ -373,37 +385,37 @@ Sidebar width is 232 px.
 
 ## 9. Enforcement
 
-Three Vitest suites and two browser probes check the rules a machine can check. All of them run in CI.
+Ten Vitest suites in the web app and three browser probes check the rules a machine can check. All of them run in CI.
 
 **`src/__tests__/design-system.test.ts`** scans `apps/web/src`, `apps/web/index.html` and the API seeds. Test files and `test-setup.ts` are out of scope, because they hold regex literals and fixtures rather than user-facing copy.
 
-*Hard failure, no allowlist.*
+_Hard failure, no allowlist._
 
-| Rule | Why |
-| --- | --- |
-| No em dash (U+2014) or en dash (U+2013) | DESIGN.md section 2.2 |
-| No `uppercase` | Sentence case everywhere |
-| No `tracking-` | No letter-spacing as a style layer |
-| No `gradient` | Flat surfaces only |
-| No emoji | Icons carry meaning, never decoration |
-| No middle-dot separator or arrow glyph | Rewrite the sentence |
-| No hedged "(s)" plural | Use the plural helper |
-| No bare "SKUs" count | Say "drugs" |
-| No ampersand used as a conjunction | Write "and" |
-| No developer language (MongoDB, client-side, aggregation pipeline) | Describe the situation, not the stack |
-| No Google Fonts link or `@import url()` | The Pages build makes no third-party request |
-| Every rendering route in `App.tsx` has a title in `src/lib/page-titles.ts` | One name per page |
-| `App.tsx`, `main.tsx`, the shell and every primitive in `src/components/ui` read tokens only | The foundation is clean first |
+| Rule                                                                                         | Why                                                                                                                                 |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| No em dash (U+2014) or en dash (U+2013)                                                      | DESIGN.md section 2.2                                                                                                               |
+| No `uppercase`                                                                               | Sentence case everywhere                                                                                                            |
+| No `tracking-`                                                                               | No letter-spacing as a style layer                                                                                                  |
+| `gradient` only from the printed allowlist (page tint, sidebar, action lift, ice fill)       | Absolute no-gradient is gone in v2; the allowlist in `src/lib/design-allowlist.ts` names every permitted one and the test prints it |
+| No emoji                                                                                     | Icons carry meaning, never decoration                                                                                               |
+| No middle-dot separator or arrow glyph                                                       | Rewrite the sentence                                                                                                                |
+| No hedged "(s)" plural                                                                       | Use the plural helper                                                                                                               |
+| No bare "SKUs" count                                                                         | Say "drugs"                                                                                                                         |
+| No ampersand used as a conjunction                                                           | Write "and"                                                                                                                         |
+| No developer language (MongoDB, client-side, aggregation pipeline)                           | Describe the situation, not the stack                                                                                               |
+| No Google Fonts link or `@import url()`                                                      | The Pages build makes no third-party request                                                                                        |
+| Every rendering route in `App.tsx` has a title in `src/lib/page-titles.ts`                   | One name per page                                                                                                                   |
+| `App.tsx`, `main.tsx`, the shell and every primitive in `src/components/ui` read tokens only | The foundation is clean first                                                                                                       |
 
-*Zero drift, no allowlist.* Raw hex outside the two colour files, `rounded-sm/md/lg/xl/2xl/3xl`, and Tailwind palette colour utilities (`text-slate-900`, `bg-teal-50` and the rest) must not appear anywhere. The migration ran to zero in one pass, so the former per-file ratchet and its baseline file are gone; any hit now fails the build with the file that holds it.
+_Zero drift, no allowlist._ Raw hex outside the two colour files, `rounded-sm/md/lg/xl/2xl/3xl`, and Tailwind palette colour utilities (`text-slate-900`, `bg-teal-50` and the rest) must not appear anywhere. The migration ran to zero in one pass, so the former per-file ratchet and its baseline file are gone; any hit now fails the build with the file that holds it.
 
-*Scope.* A literal colour may exist only in `src/styles/tokens.css` and `src/lib/chart-theme.ts`.
+_Scope._ A literal colour may exist only in `src/styles/tokens.css` and `src/lib/chart-theme.ts`.
 
-*Structured checks.* Every enum has a label and a family in `src/lib/labels.ts`; "Ready for pickup" is Ok and "Needs attention" is Danger everywhere; the stage header order matches the workflow; `plural` and `pluralOrNone` behave.
+_Structured checks._ Every enum has a label and a family in `src/lib/labels.ts`; "Ready for pickup" is Ok and "Needs attention" is Danger everywhere; the stage header order matches the workflow; `plural` and `pluralOrNone` behave.
 
 **`src/__tests__/contrast.test.ts`** reads the real `tokens.css`, computes the WCAG ratio for each documented pair in section 3, and asserts both the WCAG floor and the figure written in this document. Editing a token without updating the document, or drifting below AA, fails.
 
-**`src/__tests__/a11y.test.tsx`** runs axe-core in jsdom over the shell and every primitive. Rules that need real geometry (colour contrast, landmarks) are switched off there because contrast is covered above and landmarks belong to the page.
+**`src/__tests__/a11y.test.tsx`** runs axe-core in jsdom over the shell and every primitive, and **`src/__tests__/keyboard-flows.test.tsx`** and **`src/__tests__/step9-pages-a11y.test.tsx`** extend that to the four remaining pages in their populated state and to three flows walked by focus and keys (sign in, verify, book a slot). Rules that need real geometry (colour contrast, landmarks) are switched off there because contrast is covered above and landmarks belong to the page.
 
 **Browser probes.** All three drive installed Chrome or Edge through the DevTools Protocol with Node's built-in WebSocket, so none adds a dependency and none produces an image.
 
@@ -443,17 +455,17 @@ Three Vitest suites and two browser probes check the rules a machine can check. 
 
 Each line is a deliberate change, with the reason and the check that keeps it honest.
 
-| # | DESIGN.md v2 says | This build uses | Reason |
-| --- | --- | --- | --- |
-| 1 | `border-strong` is `#7F8CA1` | `#757F94` | `#7F8CA1` passes at 3.11:1 on the page but sits close to the floor, and 3.4:1 on a panel. `#757F94` is a little darker and measures 3.68:1 on page and 4.02:1 on panel, keeping a control outline comfortably above 3:1 in both |
-| 2 | `ice` is `#0A9DBF` | `#0A90AF` | `#0A9DBF` measures 2.92:1 on the page, under the 3:1 for a meaningful graphic. `#0A90AF` measures 3.42:1 on page and 3.74:1 on panel, and stays a single cyan |
-| 3 | Dark `action-subtle` is a quiet selection fill | `#182741` | A selected queue row carries the patient MRN in `text-tertiary`. Against `#1B2D4D` that pair measured 4.35:1; against `#182741` it is 4.74:1 |
-| 4 | Badges pair a subtle fill with a status colour | No border, optional icon, four families | A border on a subtle fill adds no information and competes with the table grid. Four families map every status in the app; seven hues did not |
-| 5 | Sidebar is 240 px expanded, 64 px compact | 232 px expanded, 64 px compact | The 240 px in the guide includes the 8 px outer padding on the navigation column; the content column is 232 px. Compact is exactly 64 px |
-| 6 | Self-host fonts through `@fontsource` | IBM Plex Sans, IBM Plex Sans Condensed, IBM Plex Mono, self-hosted, latin subset only | Needed for the GitHub Pages build to make no third-party request. Only the weights in use are imported |
-| 7 | The simulation control appears on Analytics and Cold chain | Also a "Reset demo" item in the user menu | Removing the permanent demo banner everywhere would otherwise strand a reviewer mid-excursion. One placement addition, no per-page controls |
-| 8 | One interface language | English, with Indonesian domain terms in parentheses on first use | Agreed with the project owner. Keeps the vocabulary a pharmacist recognises without mixing languages mid-sentence |
-| 9 | Primary action is a deep clinical blue | `#2152E0` light and `#7FA2FF` dark | The action colour must stay distinguishable from the ok green used for "within range", so a green action is out. Blue reads as informational rather than status |
+| #   | DESIGN.md v2 says                                          | This build uses                                                                       | Reason                                                                                                                                                                                                                          |
+| --- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `border-strong` is `#7F8CA1`                               | `#757F94`                                                                             | `#7F8CA1` passes at 3.11:1 on the page but sits close to the floor, and 3.4:1 on a panel. `#757F94` is a little darker and measures 3.68:1 on page and 4.02:1 on panel, keeping a control outline comfortably above 3:1 in both |
+| 2   | `ice` is `#0A9DBF`                                         | `#0A90AF`                                                                             | `#0A9DBF` measures 2.92:1 on the page, under the 3:1 for a meaningful graphic. `#0A90AF` measures 3.42:1 on page and 3.74:1 on panel, and stays a single cyan                                                                   |
+| 3   | Dark `action-subtle` is a quiet selection fill             | `#182741`                                                                             | A selected queue row carries the patient MRN in `text-tertiary`. Against `#1B2D4D` that pair measured 4.35:1; against `#182741` it is 4.74:1                                                                                    |
+| 4   | Badges pair a subtle fill with a status colour             | No border, optional icon, four families                                               | A border on a subtle fill adds no information and competes with the table grid. Four families map every status in the app; seven hues did not                                                                                   |
+| 5   | Sidebar is 240 px expanded, 64 px compact                  | 232 px expanded, 64 px compact                                                        | The 240 px in the guide includes the 8 px outer padding on the navigation column; the content column is 232 px. Compact is exactly 64 px                                                                                        |
+| 6   | Self-host fonts through `@fontsource`                      | IBM Plex Sans, IBM Plex Sans Condensed, IBM Plex Mono, self-hosted, latin subset only | Needed for the GitHub Pages build to make no third-party request. Only the weights in use are imported                                                                                                                          |
+| 7   | The simulation control appears on Analytics and Cold chain | Also a "Reset demo" item in the user menu                                             | Removing the permanent demo banner everywhere would otherwise strand a reviewer mid-excursion. One placement addition, no per-page controls                                                                                     |
+| 8   | One interface language                                     | English, with Indonesian domain terms in parentheses on first use                     | Agreed with the project owner. Keeps the vocabulary a pharmacist recognises without mixing languages mid-sentence                                                                                                               |
+| 9   | Primary action is a deep clinical blue                     | `#2152E0` light and `#7FA2FF` dark                                                    | The action colour must stay distinguishable from the ok green used for "within range", so a green action is out. Blue reads as informational rather than status                                                                 |
 
 Nothing else changes. Every other value, component rule, and copy rule follows `DESIGN.md` as written.
 
@@ -463,12 +475,12 @@ Nothing else changes. Every other value, component rule, and copy rule follows `
 
 Each stage ends with a wireframe, the implementation, a written review sheet under `docs/design-audit/<stage>/`, a rubric score, and one commit.
 
-| Stage | Scope | Screens |
-| --- | --- | --- |
-| A | Tokens, fonts, shared components, enforcement test | all (foundation) |
-| B | Pharmacist work | Prescription queue, Prescription verification, Cold chain |
-| C | Admin work | Analytics, Inventory, Stock ledger |
-| D | Remaining screens and shell | Patient, Doctor, New prescription, Counter pickups, Counters and slots, Drug formulary, Notifications, Sign in, Register, App shell |
+| Stage | Scope                                              | Screens                                                                                                                             |
+| ----- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| A     | Tokens, fonts, shared components, enforcement test | all (foundation)                                                                                                                    |
+| B     | Pharmacist work                                    | Prescription queue, Prescription verification, Cold chain                                                                           |
+| C     | Admin work                                         | Analytics, Inventory, Stock ledger                                                                                                  |
+| D     | Remaining screens and shell                        | Patient, Doctor, New prescription, Counter pickups, Counters and slots, Drug formulary, Notifications, Sign in, Register, App shell |
 
 Stage A is complete. Its evidence is in `docs/design-audit/stage-a/review.md`.
 
