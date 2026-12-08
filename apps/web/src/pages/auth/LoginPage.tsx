@@ -8,6 +8,7 @@ import { ErrorAlert } from '../../components/ui/StateFeedback';
 import { getHomeRouteForRole, useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { DEMO_ACCOUNT_PRESETS, type DemoAccountPreset } from './demo-accounts';
+import { InstrumentMotif } from './InstrumentMotif';
 
 /** The role order, and one sentence describing what each role does here. */
 const DEMO_GROUPS = [
@@ -71,15 +72,16 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-surface-page px-4 py-6 text-body text-primary sm:px-6">
-      <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start lg:gap-8">
-        <div className="flex items-center justify-between lg:col-span-2">
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      {/* Sign-in area: the form first, then the demo accounts as the main element. */}
+      <div className="flex flex-1 flex-col px-4 py-6 sm:px-6 lg:overflow-y-auto lg:px-12 lg:py-10">
+        <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-control bg-accent text-accent-contrast">
+            <span className="flex h-9 w-9 items-center justify-center rounded-control bg-action text-action-contrast">
               <Pill aria-hidden="true" className="h-5 w-5" />
             </span>
             <span>
-              <span className="block text-emphasis text-primary">FlowFarmaa</span>
+              <span className="block font-condensed text-emphasis text-primary">FlowFarmaa</span>
               <span className="block text-caption text-tertiary">Outpatient pharmacy</span>
             </span>
           </div>
@@ -89,21 +91,17 @@ export function LoginPage() {
             aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
             className="rounded-control border border-border p-2 text-secondary hover:bg-surface-subtle"
           >
-            {isDark ? (
-              <Sun aria-hidden="true" className="h-4 w-4" />
-            ) : (
-              <Moon aria-hidden="true" className="h-4 w-4" />
-            )}
+            {isDark ? <Sun aria-hidden="true" className="h-4 w-4" /> : <Moon aria-hidden="true" className="h-4 w-4" />}
           </button>
         </div>
 
-        <section className="rounded-panel border border-border bg-surface-panel p-4 sm:p-6">
-          <h1 className="text-page-title text-primary">Sign in</h1>
+        <div className="mx-auto w-full max-w-xl flex-1 py-8">
+          <h1 className="font-condensed text-page-title text-primary">Sign in</h1>
           <p className="mt-1 text-body text-secondary">
-            Use a demo account to open the pharmacy as a pharmacist, admin, doctor, or patient.
+            A hospital outpatient pharmacy with a cold chain. Pick a demo account to open one role.
           </p>
 
-          <form onSubmit={(event) => void handleSubmit(event)} noValidate className="mt-4 space-y-4">
+          <form onSubmit={(event) => void handleSubmit(event)} noValidate className="mt-5 space-y-4">
             {validationError ? <InlineBanner family="danger">{validationError}</InlineBanner> : null}
             <ErrorAlert error={submitError} />
 
@@ -134,82 +132,89 @@ export function LoginPage() {
               )}
             </FormField>
 
-            <Button
-              type="submit"
-              level="primary"
-              size="touch"
-              className="w-full"
-              loading={submitting}
-              loadingLabel="Signing in"
-            >
+            <Button type="submit" level="primary" size="touch" className="w-full" loading={submitting} loadingLabel="Signing in">
               Sign in
             </Button>
           </form>
 
-          <p className="mt-4 border-t border-border pt-4 text-caption text-tertiary">
-            Demo only. All people, prescriptions, and stock in this app are fictional and it must not
-            be used for real clinical decisions.
+          <section aria-labelledby="demo-accounts-heading" className="mt-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="demo-accounts-heading" className="text-section-title text-primary">
+                Demo accounts
+              </h2>
+              <p className="text-caption text-tertiary">
+                Every account uses the password{' '}
+                <span className="font-mono text-secondary">DemoPass123!</span>
+              </p>
+            </div>
+            <p className="mt-1 text-caption text-secondary">Click an account to fill the form.</p>
+
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {DEMO_GROUPS.map((group) => {
+                const presets = DEMO_ACCOUNT_PRESETS.filter((preset) => preset.role === group.role);
+                if (presets.length === 0) return null;
+                return (
+                  <div key={group.role}>
+                    <h3 className="text-subsection-title text-primary">{group.heading}</h3>
+                    <p className="text-caption text-tertiary">{group.note}</p>
+                    <ul className="mt-2 divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface-panel">
+                      {presets.map((preset) => {
+                        const selected = selectedEmail === preset.email;
+                        return (
+                          <li key={preset.email}>
+                            <button
+                              type="button"
+                              onClick={() => fillDemo(preset)}
+                              aria-pressed={selected}
+                              className={[
+                                'flex min-h-[44px] w-full items-center justify-between gap-3 px-3 py-2 text-left',
+                                'transition-colors duration-fast ease-out-token',
+                                selected ? 'bg-action-subtle' : 'hover:bg-surface-subtle',
+                              ].join(' ')}
+                            >
+                              <span className="min-w-0">
+                                <span className="block truncate text-body font-medium text-primary">{preset.name}</span>
+                                <span className="block text-caption text-tertiary">{preset.note}</span>
+                              </span>
+                              <span className="shrink-0 font-mono text-caption text-secondary">{preset.scope}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          <p className="mt-6 border-t border-border pt-4 text-caption text-tertiary">
+            Demo only. All people, prescriptions, and stock in this app are fictional and it must not be used for real
+            clinical decisions.
           </p>
 
           <p className="mt-2 text-caption text-secondary">
             New patient?{' '}
-            <Link to="/register" className="font-medium text-accent hover:underline">
+            <Link to="/register" className="font-medium text-action hover:underline">
               Register a patient account
             </Link>
           </p>
-        </section>
-
-        <section aria-labelledby="demo-accounts-heading" className="rounded-panel border border-border bg-surface-panel p-4 sm:p-6">
-          <h2 id="demo-accounts-heading" className="text-section-title text-primary">
-            Demo accounts
-          </h2>
-          <p className="mt-1 text-caption text-secondary">
-            Click one to fill the form. Every account uses the password{' '}
-            <span className="font-mono text-primary">DemoPass123!</span>
-          </p>
-
-          <div className="mt-4 space-y-4">
-            {DEMO_GROUPS.map((group) => {
-              const presets = DEMO_ACCOUNT_PRESETS.filter((preset) => preset.role === group.role);
-              if (presets.length === 0) return null;
-              return (
-                <div key={group.role}>
-                  <h3 className="text-subsection-title text-primary">{group.heading}</h3>
-                  <p className="text-caption text-tertiary">{group.note}</p>
-                  <ul className="mt-2 divide-y divide-border border-y border-border">
-                    {presets.map((preset) => {
-                      const selected = selectedEmail === preset.email;
-                      return (
-                        <li key={preset.email}>
-                          <button
-                            type="button"
-                            onClick={() => fillDemo(preset)}
-                            aria-pressed={selected}
-                            className={[
-                              'flex min-h-[44px] w-full items-center justify-between gap-3 px-2 py-2 text-left',
-                              selected ? 'bg-accent-subtle' : 'hover:bg-surface-subtle',
-                            ].join(' ')}
-                          >
-                            <span className="min-w-0">
-                              <span className="block truncate text-body font-medium text-primary">
-                                {preset.name}
-                              </span>
-                              <span className="block text-caption text-tertiary">{preset.note}</span>
-                            </span>
-                            <span className="shrink-0 font-mono text-caption text-secondary">
-                              {preset.scope}
-                            </span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-              );
-            })}
-          </div>
-        </section>
+        </div>
       </div>
+
+      {/* Brand panel: ink, a thermal strip and trace as a quiet instrument motif. */}
+      <aside className="hidden w-[42%] max-w-xl flex-col justify-between bg-sidebar-gradient p-10 lg:flex">
+        <div>
+          <p className="font-condensed text-figure text-ink-text">FlowFarmaa</p>
+          <p className="mt-2 max-w-sm text-body text-ink-muted">
+            Outpatient prescriptions, stock, and cold chain in one calm workspace.
+          </p>
+        </div>
+        <InstrumentMotif />
+        <p className="max-w-sm text-caption text-ink-muted">
+          Every reading, reservation, and dispense is recorded. Nothing changes stock without a ledger entry.
+        </p>
+      </aside>
     </div>
   );
 }

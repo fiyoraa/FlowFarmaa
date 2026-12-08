@@ -12,6 +12,7 @@ import { EmptyState, ErrorAlert } from '../../components/ui/StateFeedback';
 import { SeverityBadge, StatusBadge } from '../../components/ui/StatusBadge';
 import { formatRecordDate } from '../../lib/format';
 import { DRUG_FORM, plural } from '../../lib/labels';
+import { LiveSafetyPanel } from './LiveSafetyPanel';
 
 interface DraftItem {
   key: string;
@@ -187,39 +188,41 @@ export function CreatePrescriptionPage() {
       title="New prescription"
       subtitle="Choose the patient, review allergies, then add medications"
       actions={
-        <Link to="/doctor" className="text-body text-accent hover:underline">
+        <Link to="/doctor" className="text-body text-action hover:underline">
           Back to my prescriptions
         </Link>
       }
     >
-      <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-6">
-        {formError ? <InlineBanner family="danger">{formError}</InlineBanner> : null}
-        <ErrorAlert error={createMutation.error} />
+      {/* Two columns on desktop: the form, and a safety panel that updates as you write. */}
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
+        <form onSubmit={handleSubmit} className="min-w-0 space-y-6">
+          {formError ? <InlineBanner family="danger">{formError}</InlineBanner> : null}
+          <ErrorAlert error={createMutation.error} />
 
-        {/* 1. Patient. The allergy panel appears here, before any medication. */}
-        <section aria-labelledby={`${formId}-patient`} className="rounded-panel border border-border bg-surface-panel p-4 sm:p-4">
-          <h2 id={`${formId}-patient`} className="text-section-title text-primary">
-            Patient
-          </h2>
+          {/* 1. Patient. The allergy panel appears here, before any medication. */}
+          <section aria-labelledby={`${formId}-patient`} className="panel-surface p-4 sm:p-6">
+            <h2 id={`${formId}-patient`} className="text-section-title text-primary">
+              Patient
+            </h2>
 
-          {selectedPatient ? (
-            <div className="mt-3 space-y-3">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p className="text-body font-medium text-primary">{selectedPatient.fullName}</p>
-                  <p className="font-mono text-caption text-secondary">
-                    {selectedPatient.medicalRecordNumber}, born{' '}
-                    {formatRecordDate(selectedPatient.dateOfBirth)}
-                  </p>
+            {selectedPatient ? (
+              <div className="mt-3 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="text-body font-medium text-primary">{selectedPatient.fullName}</p>
+                    <p className="font-mono text-caption text-secondary">
+                      {selectedPatient.medicalRecordNumber}, born{' '}
+                      {formatRecordDate(selectedPatient.dateOfBirth)}
+                    </p>
+                  </div>
+                  <Button level="secondary" onClick={() => setSelectedPatient(null)}>
+                    <X aria-hidden="true" className="h-4 w-4" />
+                    Change patient
+                  </Button>
                 </div>
-                <Button level="secondary" onClick={() => setSelectedPatient(null)}>
-                  <X aria-hidden="true" className="h-4 w-4" />
-                  Change patient
-                </Button>
+                <AllergyPanel allergies={allergies} />
               </div>
-              <AllergyPanel allergies={allergies} />
-            </div>
-          ) : (
+            ) : (
             <>
               <FormField label="Find the patient by name or medical record number">
                 {({ controlId }) => (
@@ -294,7 +297,7 @@ export function CreatePrescriptionPage() {
         </section>
 
         {/* 2. Medications. */}
-        <section aria-labelledby={`${formId}-items`} className="rounded-panel border border-border bg-surface-panel p-4 sm:p-4">
+        <section aria-labelledby={`${formId}-items`} className="panel-surface p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id={`${formId}-items`} className="text-section-title text-primary">
               Medications
@@ -488,7 +491,7 @@ export function CreatePrescriptionPage() {
         </section>
 
         {/* 3. Preparation and notes. */}
-        <section aria-labelledby={`${formId}-notes`} className="rounded-panel border border-border bg-surface-panel p-4 sm:p-4">
+        <section aria-labelledby={`${formId}-notes`} className="panel-surface p-4 sm:p-6">
           <h2 id={`${formId}-notes`} className="text-section-title text-primary">
             Preparation and notes
           </h2>
@@ -525,7 +528,7 @@ export function CreatePrescriptionPage() {
         </section>
 
         {/* 4. Review before submit. Warnings sit above the button, never after it. */}
-        <section aria-labelledby={`${formId}-review`} className="rounded-panel border border-border bg-surface-panel p-4 sm:p-4">
+        <section aria-labelledby={`${formId}-review`} className="panel-surface p-4 sm:p-6">
           <h2 id={`${formId}-review`} className="text-section-title text-primary">
             Before you submit
           </h2>
@@ -603,7 +606,22 @@ export function CreatePrescriptionPage() {
             </p>
           ) : null}
         </section>
-      </form>
+        </form>
+
+        {/* The live safety panel: sticky beside the form on desktop, below it on phones. */}
+        <div className="xl:sticky xl:top-24 xl:self-start">
+          <LiveSafetyPanel
+            patientName={selectedPatient?.fullName ?? null}
+            allergies={allergies}
+            items={items.map((item) => ({
+              drugId: item.drug.id,
+              drugName: item.drug.genericName,
+              isControlled: item.drug.isControlled,
+              requiresColdChain: item.drug.requiresColdChain,
+            }))}
+          />
+        </div>
+      </div>
     </AppShell>
   );
 }

@@ -122,7 +122,7 @@ export function AdminPickupPage() {
         <SuccessBanner message={confirmation} onDismiss={() => setConfirmation(null)} />
         <ErrorAlert error={pauseSlot.error} />
 
-        <section aria-labelledby="counters-heading" className="rounded-panel border border-border bg-surface-panel p-4 sm:p-4">
+        <section aria-labelledby="counters-heading" className="panel-surface p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="counters-heading" className="text-section-title text-primary">
               Counters ({counters.length})
@@ -171,7 +171,7 @@ export function AdminPickupPage() {
           )}
         </section>
 
-        <section aria-labelledby="slots-heading" className="rounded-panel border border-border bg-surface-panel p-4 sm:p-4">
+        <section aria-labelledby="slots-heading" className="panel-surface p-4 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-3">
               <h2 id="slots-heading" className="text-section-title text-primary">

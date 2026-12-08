@@ -88,7 +88,7 @@ export function PharmacistPickupsPage() {
             {items.map((booking) => (
               <li
                 key={booking.id}
-                className="rounded-panel border border-border bg-surface-panel p-3 sm:p-4"
+                className="panel-surface p-3 sm:p-4"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1">

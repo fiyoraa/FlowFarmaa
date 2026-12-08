@@ -98,7 +98,7 @@ export function RegisterPage() {
           </button>
         </header>
 
-        <section className="rounded-panel border border-border bg-surface-panel p-4 sm:p-6">
+        <section className="panel-surface p-4 sm:p-6">
           <Link
             to="/login"
             className="inline-flex items-center gap-2 text-caption font-medium text-accent hover:underline"

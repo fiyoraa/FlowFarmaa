@@ -16,7 +16,7 @@ import {
   SuccessBanner,
 } from '../../components/ui/StateFeedback';
 import { StatusBadge } from '../../components/ui/StatusBadge';
-import { PICKUP_BOOKING_STATUS, patientNextStep, plural } from '../../lib/labels';
+import { PICKUP_BOOKING_STATUS, PRESCRIPTION_STATUS, patientNextStep, plural } from '../../lib/labels';
 import { formatRecordDate, formatSlotLine } from '../../lib/format';
 import { describeSlot } from '../../lib/slots';
 
@@ -202,31 +202,28 @@ export function PatientDashboardPage() {
 
               return (
                 <li key={rx.id}>
-                  <article className="rounded-panel border border-border bg-surface-panel p-4 sm:p-4">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-mono text-body font-semibold text-primary">
-                        {rx.prescriptionNumber}
-                      </h2>
-                      {rx.isCompounded ? (
-                        <span className="text-caption text-tertiary">Compounded (racikan)</span>
-                      ) : null}
+                  <article className="panel-surface overflow-hidden">
+                    {/* Status leads, so a glance answers "where is it". */}
+                    <div className="flex flex-wrap items-start justify-between gap-2 p-4">
+                      <div className="min-w-0">
+                        <p className="font-mono text-caption text-tertiary">{rx.prescriptionNumber}</p>
+                        <p className="mt-0.5 text-body font-medium text-primary">
+                          {rx.items[0]?.drugName || 'Medication'}
+                          {rx.items.length > 1 ? (
+                            <span className="font-normal text-secondary"> and {rx.items.length - 1} more</span>
+                          ) : null}
+                        </p>
+                      </div>
+                      <StatusBadge family={PRESCRIPTION_STATUS[rx.status].family}>
+                        {PRESCRIPTION_STATUS[rx.status].label}
+                      </StatusBadge>
                     </div>
-                    <p className="mt-1 text-caption text-tertiary">
-                      Submitted {formatRecordDate(rx.submittedAt)}. Collect before{' '}
-                      {formatRecordDate(rx.expiresAt)}.
-                    </p>
 
-                    <div className="mt-3">
+                    <div className="px-4">
                       <NextStep status={rx.status} />
                     </div>
 
-                    {rx.status === 'REJECTED' && rx.rejectionReason ? (
-                      <p className="mt-2 rounded-control border border-danger bg-danger-subtle p-3 text-caption text-danger">
-                        Reason given by the pharmacy: {rx.rejectionReason}
-                      </p>
-                    ) : null}
-
-                    <div className="mt-4 border-t border-border pt-3">
+                    <div className="mt-3 border-y border-border bg-surface-subtle px-4 py-3">
                       <PrescriptionTimeline
                         status={rx.status}
                         submittedAt={rx.submittedAt}
@@ -237,10 +234,14 @@ export function PatientDashboardPage() {
                       />
                     </div>
 
-                    <div className="mt-4 border-t border-border pt-3">
-                      <h3 className="text-subsection-title text-primary">
-                        {plural(rx.items.length, 'medication')}
-                      </h3>
+                    {rx.status === 'REJECTED' && rx.rejectionReason ? (
+                      <p className="mx-4 mt-3 rounded-control border border-danger bg-danger-subtle p-3 text-caption text-danger">
+                        Reason given by the pharmacy: {rx.rejectionReason}
+                      </p>
+                    ) : null}
+
+                    <div className="p-4">
+                      <h3 className="text-subsection-title text-primary">{plural(rx.items.length, 'medication')}</h3>
                       <ul className="mt-2 divide-y divide-border">
                         {rx.items.map((item) => (
                           <li key={item.id} className="flex items-baseline justify-between gap-3 py-2">
@@ -248,10 +249,7 @@ export function PatientDashboardPage() {
                               <p className="text-body font-medium text-primary">
                                 {item.drugName || 'Medication'}
                                 {item.drugStrength ? (
-                                  <span className="font-normal text-tertiary">
-                                    {' '}
-                                    {item.drugStrength}
-                                  </span>
+                                  <span className="font-normal text-tertiary"> {item.drugStrength}</span>
                                 ) : null}
                               </p>
                               <p className="text-caption text-secondary">
@@ -259,7 +257,7 @@ export function PatientDashboardPage() {
                               </p>
                             </div>
                             <span className="shrink-0 tabular-nums text-caption text-secondary">
-                              {plural(item.quantity, item.quantity === 1 ? 'unit' : 'units')}
+                              {plural(item.quantity, 'unit')}
                             </span>
                           </li>
                         ))}
@@ -267,7 +265,7 @@ export function PatientDashboardPage() {
                     </div>
 
                     {latestBooking ? (
-                      <div className="mt-4">
+                      <div className="px-4 pb-4">
                         <BookingSummary
                           booking={latestBooking}
                           canCancel={latestBooking.status === 'CONFIRMED'}
@@ -280,7 +278,7 @@ export function PatientDashboardPage() {
                     ) : null}
 
                     {canBook ? (
-                      <div className="mt-4">
+                      <div className="px-4 pb-4">
                         <Button
                           level="primary"
                           size="touch"
@@ -294,6 +292,10 @@ export function PatientDashboardPage() {
                         </Button>
                       </div>
                     ) : null}
+
+                    <p className="border-t border-border px-4 py-2 text-caption text-tertiary">
+                      Submitted {formatRecordDate(rx.submittedAt)}. Collect before {formatRecordDate(rx.expiresAt)}.
+                    </p>
                   </article>
                 </li>
               );

@@ -492,12 +492,39 @@ export function AppShell({
 
         {pulse ? <div className="border-b border-border bg-surface-panel px-4 py-2 sm:px-6 xl:hidden">{pulse}</div> : null}
 
-        <main id="main" className="flex-1 px-4 py-6 sm:px-6">
+        <main id="main" className={['flex-1 px-4 py-6 sm:px-6', user?.role === 'PATIENT' ? 'pb-24 lg:pb-6' : ''].join(' ')}>
           <div className={wide ? 'w-full' : 'mx-auto w-full max-w-[1440px]'}>
             <PageHeaderRow updatedAt={updatedAt} actions={actions} />
             {children}
           </div>
         </main>
+
+        {user?.role === 'PATIENT' ? (
+          <nav
+            aria-label="Patient sections"
+            className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface-panel lg:hidden"
+          >
+            <ul className="mx-auto flex max-w-md">
+              {navGroups.flatMap((group) => group.items).map((item) => (
+                <li key={item.to} className="flex-1">
+                  <NavLink
+                    to={item.to}
+                    end={item.end}
+                    className={({ isActive }) =>
+                      [
+                        'flex min-h-[56px] flex-col items-center justify-center gap-0.5 text-caption',
+                        isActive ? 'font-medium text-action' : 'text-secondary',
+                      ].join(' ')
+                    }
+                  >
+                    {item.icon}
+                    <span>{item.label}</span>
+                  </NavLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        ) : null}
       </div>
     </div>
   );

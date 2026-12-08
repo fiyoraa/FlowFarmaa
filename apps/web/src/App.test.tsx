@@ -23,7 +23,8 @@ describe('App Auth & Demo Panel', () => {
     );
 
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
-    expect(screen.getByText('FlowFarmaa')).toBeInTheDocument();
+    // The name appears in the sign-in header and on the brand panel.
+    expect(screen.getAllByText('FlowFarmaa').length).toBeGreaterThanOrEqual(1);
     expect(
       screen.getByText(/All people, prescriptions, and stock in this app are fictional/i),
     ).toBeInTheDocument();
