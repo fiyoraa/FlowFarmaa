@@ -5,6 +5,8 @@
  * and the dark-theme tokens, so a chart reads the same in both themes.
  */
 
+import { OPERATING_TIME_ZONE } from './format';
+
 export type ChartPalette = {
   grid: string;
   axis: string;
@@ -65,14 +67,25 @@ export function chartPalette(isDark: boolean): ChartPalette {
   return isDark ? CHART_COLORS_DARK : CHART_COLORS;
 }
 
-/** Dates as "Dec 4" and times as "18:46", both from DESIGN.md section 9. */
+/**
+ * Chart labels read in the same operating zone as every other calendar fact, so
+ * an excursion hour on the trace matches the hour a record shows. See
+ * `OPERATING_TIME_ZONE` in ./format.
+ */
 export function chartDateLabel(iso: string): string {
-  const date = new Date(`${iso.slice(0, 10)}T00:00:00`);
-  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' }).format(date);
+  const date = new Date(`${iso.slice(0, 10)}T00:00:00Z`);
+  return new Intl.DateTimeFormat('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    timeZone: OPERATING_TIME_ZONE,
+  }).format(date);
 }
 
 export function chartTimeLabel(iso: string): string {
-  return new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }).format(
-    new Date(iso),
-  );
+  return new Intl.DateTimeFormat('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+    timeZone: OPERATING_TIME_ZONE,
+  }).format(new Date(iso));
 }

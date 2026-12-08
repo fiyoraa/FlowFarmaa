@@ -3,15 +3,31 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveStoredSession } from '../api/client';
-import { inventoryApi, notificationsApi, prescriptionsApi } from '../api/endpoints';
+import { authApi, inventoryApi, notificationsApi, prescriptionsApi } from '../api/endpoints';
 import { PrescriptionDetailPage } from '../pages/pharmacist/PrescriptionDetailPage';
 import { AuthProvider } from '../contexts/AuthContext';
 import { ThemeProvider } from '../contexts/ThemeContext';
+
+/*
+ * AuthProvider boots by calling authApi.getMe() when a stored session exists.
+ * Left to the real implementation it reaches the network, and the promise
+ * settles after the test's own window, setting state outside act and racing the
+ * assertions when the full suite runs under load. The sign-in test in App.test
+ * covers the real bootstrap path, so here it is stubbed to return the stored
+ * user at once.
+ */
+function stubAuthBootstrap() {
+  vi.spyOn(authApi, 'getMe').mockImplementation(async () => {
+    const stored = window.localStorage.getItem('flowfarmaa_auth_v1');
+    return stored ? (JSON.parse(stored).user as never) : (undefined as never);
+  });
+}
 
 describe('Pharmacist Verification Safety, FEFO Preview & Controlled Dual Approval', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     window.localStorage.clear();
+    stubAuthBootstrap();
 
     vi.spyOn(notificationsApi, 'list').mockResolvedValue({
       items: [],
