@@ -31,7 +31,12 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
+/**
+ * A toast that offers Undo stays long enough to read the message and act on
+ * it: 8 seconds, or 5 seconds when there is nothing to undo.
+ */
 const AUTO_DISMISS_MS = 5000;
+const AUTO_DISMISS_UNDO_MS = 8000;
 
 const TONE_CLASS: Record<ToastTone, string> = {
   ok: 'border-ok text-ok',
@@ -62,7 +67,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       const id = nextId.current++;
       setToasts((current) => [...current, { ...toast, id }]);
       if (toast.tone === 'ok') {
-        const timer = window.setTimeout(() => dismiss(id), AUTO_DISMISS_MS);
+        const timer = window.setTimeout(
+          () => dismiss(id),
+          toast.onUndo ? AUTO_DISMISS_UNDO_MS : AUTO_DISMISS_MS,
+        );
         timers.current.set(id, timer);
       }
     },

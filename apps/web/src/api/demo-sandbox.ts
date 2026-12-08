@@ -1555,6 +1555,14 @@ export async function handleSandboxRequest<T>(
     saveSandboxState(state);
     return found as T;
   }
+  const unreadMatch = cleanPath.match(/^\/notifications\/([^/]+)\/unread$/);
+  if (unreadMatch && method === 'PATCH') {
+    const found = state.notifications.find((n) => n.id === unreadMatch[1])!;
+    found.isRead = false;
+    found.readAt = null;
+    saveSandboxState(state);
+    return found as T;
+  }
   if (cleanPath === '/notifications/read-all' && method === 'POST') {
     let updatedCount = 0;
     for (const n of state.notifications) {

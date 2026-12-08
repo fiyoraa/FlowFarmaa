@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/Button';
 import { FilterChip, FilterChipRow } from '../../components/ui/FilterChip';
 import { EmptyState, ErrorAlert, LoadingState } from '../../components/ui/StateFeedback';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { useToast } from '../../components/ui/Toast';
 import { NOTIFICATION_TYPE, type BadgeFamily } from '../../lib/labels';
 import { formatRecordDate, formatClock } from '../../lib/format';
 
@@ -27,10 +28,12 @@ function NotificationRow({
   item,
   busy,
   onMarkRead,
+  onMarkUnread,
 }: {
   item: NotificationItem;
   busy: boolean;
   onMarkRead: () => void;
+  onMarkUnread: () => void;
 }) {
   return (
     <li
@@ -56,7 +59,9 @@ function NotificationRow({
       </div>
 
       {item.isRead ? (
-        <span className="shrink-0 text-caption text-tertiary">Read</span>
+        <Button level="tertiary" onClick={onMarkUnread} disabled={busy}>
+          Mark as unread
+        </Button>
       ) : (
         <Button level="secondary" onClick={onMarkRead} disabled={busy}>
           Mark as read
@@ -68,6 +73,7 @@ function NotificationRow({
 
 export function NotificationsPage() {
   const queryClient = useQueryClient();
+  const { show } = useToast();
   const [unreadOnly, setUnreadOnly] = useState(false);
 
   const notificationsQuery = useQuery({
@@ -83,12 +89,39 @@ export function NotificationsPage() {
 
   const markRead = useMutation({
     mutationFn: (id: string) => notificationsApi.markAsRead(id),
-    onSuccess: invalidate,
+    onSuccess: (updated) => {
+      show({
+        message: 'Notification marked as read',
+        tone: 'ok',
+        // Marking read is reversible, so the toast offers a way back.
+        onUndo: () => {
+          unmarkRead.mutate(updated.id);
+        },
+      });
+      invalidate();
+    },
+  });
+
+  const unmarkRead = useMutation({
+    mutationFn: (id: string) => notificationsApi.markAsUnread(id),
+    onSuccess: () => {
+      show({ message: 'Notification moved back to unread', tone: 'ok' });
+      invalidate();
+    },
   });
 
   const markAll = useMutation({
     mutationFn: () => notificationsApi.markAllAsRead(),
-    onSuccess: invalidate,
+    onSuccess: (result) => {
+      show({
+        message:
+          result.updatedCount === 1
+            ? '1 notification marked as read'
+            : `${result.updatedCount} notifications marked as read`,
+        tone: 'ok',
+      });
+      invalidate();
+    },
   });
 
   const items = notificationsQuery.data?.items ?? [];
@@ -121,7 +154,7 @@ export function NotificationsPage() {
           ) : null}
         </div>
 
-        <ErrorAlert error={markRead.error || markAll.error} />
+        <ErrorAlert error={markRead.error || unmarkRead.error || markAll.error} />
 
         {notificationsQuery.isLoading ? (
           <LoadingState label="Loading notifications" />
@@ -138,6 +171,7 @@ export function NotificationsPage() {
                 ? 'Everything you have been sent has been read. New alerts appear here.'
                 : 'Alerts about prescriptions, cold chain, and stock appear here.'
             }
+            illustration="clipboard"
             action={
               unreadOnly ? (
                 <Button level="secondary" onClick={() => setUnreadOnly(false)}>
@@ -147,13 +181,14 @@ export function NotificationsPage() {
             }
           />
         ) : (
-          <ul className="overflow-hidden rounded-panel border border-border">
+          <ul className="overflow-hidden rounded-panel border border-border bg-surface-panel">
             {items.map((item) => (
               <NotificationRow
                 key={item.id}
                 item={item}
-                busy={markRead.isPending}
+                busy={markRead.isPending || unmarkRead.isPending}
                 onMarkRead={() => markRead.mutate(item.id)}
+                onMarkUnread={() => unmarkRead.mutate(item.id)}
               />
             ))}
           </ul>
