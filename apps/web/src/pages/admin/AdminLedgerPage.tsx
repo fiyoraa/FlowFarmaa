@@ -5,6 +5,7 @@ import type { LedgerMovementType } from '../../api/types';
 import { AppShell } from '../../components/layout/AppShell';
 import { Button } from '../../components/ui/Button';
 import { DataTable, TBody, Td, Th, THead, Tr, TableEmptyRow } from '../../components/ui/DataTable';
+import { FilterChip, FilterChipRow } from '../../components/ui/FilterChip';
 import { FormField, TextInput } from '../../components/ui/FormField';
 import { EmptyState, ErrorAlert, LoadingState } from '../../components/ui/StateFeedback';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -22,6 +23,13 @@ const MOVEMENT_TYPES: LedgerMovementType[] = [
 
 function signed(value: number): string {
   return value > 0 ? `+${value}` : String(value);
+}
+
+/** The signed change in a movement hue, never a status colour. */
+function deltaTone(value: number): string {
+  if (value > 0) return 'text-ok';
+  if (value < 0) return 'text-primary';
+  return 'text-tertiary';
 }
 
 export function AdminLedgerPage() {
@@ -51,6 +59,7 @@ export function AdminLedgerPage() {
 
   const entries = ledgerQuery.data?.items ?? [];
   const meta = ledgerQuery.data?.meta;
+  const filtered = Boolean(movementType || drugId || fromDate || toDate);
 
   return (
     <AppShell
@@ -58,7 +67,8 @@ export function AdminLedgerPage() {
       subtitle="Every stock change in order, with who made it and why"
     >
       <div className="space-y-4">
-        <div className="grid gap-3 rounded-panel border border-border bg-surface-panel p-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Filters stay on top, and the latest entries always lead. */}
+        <div className="panel-surface grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <FormField label="Movement type">
             {({ controlId }) => (
               <select
@@ -130,61 +140,86 @@ export function AdminLedgerPage() {
           </FormField>
         </div>
 
+        <FilterChipRow label="Quick movement filters">
+          {MOVEMENT_TYPES.map((type) => (
+            <FilterChip
+              key={type}
+              label={LEDGER_MOVEMENT[type].label}
+              selected={movementType === type}
+              onClick={() => {
+                setMovementType(movementType === type ? '' : type);
+                setPage(1);
+              }}
+            />
+          ))}
+        </FilterChipRow>
+
         {ledgerQuery.isLoading ? (
           <LoadingState label="Loading ledger entries" />
         ) : ledgerQuery.isError ? (
           <ErrorAlert error={ledgerQuery.error} onRetry={() => void ledgerQuery.refetch()} />
         ) : entries.length === 0 ? (
           <EmptyState
-            title="No ledger entries match these filters"
-            description="Widen the dates or clear the movement filter. Every stock change is recorded here."
+            title={filtered ? 'No ledger entries match these filters' : 'No stock changes yet'}
+            description={
+              filtered
+                ? 'Widen the dates or clear the movement filter. Every stock change is recorded here.'
+                : 'Receive a batch or dispense a prescription and each change appears here, with its balance after.'
+            }
+            illustration="blister"
           />
         ) : (
-          <DataTable label="Stock ledger entries">
-            <THead>
-              <Tr>
-                <Th>Time</Th>
-                <Th>Movement</Th>
-                <Th>Drug and batch</Th>
-                <Th numeric>Change on hand</Th>
-                <Th numeric>Change reserved</Th>
-                <Th numeric>After the change</Th>
-                <Th>Reason</Th>
-              </Tr>
-            </THead>
-            <TBody>
-              {entries.map((entry) => (
-                <Tr key={entry.id}>
-                  <Td mono>
-                    {formatRecordDate(entry.createdAt)}, {formatClock(entry.createdAt)}
-                  </Td>
-                  <Td>
-                    <StatusBadge family={LEDGER_MOVEMENT[entry.movementType].family}>
-                      {LEDGER_MOVEMENT[entry.movementType].label}
-                    </StatusBadge>
-                  </Td>
-                  <Td>
-                    <p className="font-medium text-primary">{entry.drugName}</p>
-                    <p className="font-mono text-caption text-tertiary">{entry.batchNumber}</p>
-                  </Td>
-                  <Td numeric>{signed(entry.onHandDelta)}</Td>
-                  <Td numeric>{signed(entry.reservedDelta)}</Td>
-                  <Td numeric>
-                    {entry.balanceOnHandAfter} on hand, {entry.balanceReservedAfter} reserved
-                  </Td>
-                  <Td>
-                    <p className="text-secondary">{entry.reason}</p>
-                    {entry.excursionEventId ? (
-                      <span className="mt-1 inline-block">
-                        <StatusBadge family="danger">Cold chain</StatusBadge>
-                      </span>
-                    ) : null}
-                  </Td>
+          <div className="panel-surface overflow-hidden">
+            <DataTable label="Stock ledger entries">
+              <THead>
+                <Tr>
+                  <Th>Time</Th>
+                  <Th>Movement</Th>
+                  <Th>Drug and batch</Th>
+                  <Th numeric>On hand change</Th>
+                  <Th numeric>Reserved change</Th>
+                  <Th numeric>On hand after</Th>
+                  <Th>Reason</Th>
                 </Tr>
-              ))}
-              {entries.length === 0 ? <TableEmptyRow colSpan={7}>No entries.</TableEmptyRow> : null}
-            </TBody>
-          </DataTable>
+              </THead>
+              <TBody>
+                {entries.map((entry) => (
+                  <Tr key={entry.id}>
+                    <Td mono>
+                      {formatRecordDate(entry.createdAt)}, {formatClock(entry.createdAt)}
+                    </Td>
+                    <Td>
+                      <StatusBadge family={LEDGER_MOVEMENT[entry.movementType].family}>
+                        {LEDGER_MOVEMENT[entry.movementType].label}
+                      </StatusBadge>
+                    </Td>
+                    <Td>
+                      <p className="font-medium text-primary">{entry.drugName}</p>
+                      <p className="font-mono text-caption text-tertiary">{entry.batchNumber}</p>
+                    </Td>
+                    <Td numeric className={deltaTone(entry.onHandDelta)}>
+                      {signed(entry.onHandDelta)}
+                    </Td>
+                    <Td numeric className={deltaTone(entry.reservedDelta)}>
+                      {signed(entry.reservedDelta)}
+                    </Td>
+                    <Td numeric>{entry.balanceOnHandAfter}</Td>
+                    <Td>
+                      <p className="text-secondary">{entry.reason}</p>
+                      {entry.excursionEventId ? (
+                        <span className="mt-1 inline-block">
+                          <StatusBadge family="danger" hatch>
+                            Cold chain
+                          </StatusBadge>
+                        </span>
+                      ) : null}
+                    </Td>
+                  </Tr>
+                ))}
+                {entries.length === 0 ? <TableEmptyRow colSpan={7}>No entries.</TableEmptyRow> : null}
+              </TBody>
+            </DataTable>
+          </div>
         )}
 
         {meta && meta.totalPages > 1 ? (
@@ -196,11 +231,7 @@ export function AdminLedgerPage() {
               <Button level="secondary" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
                 Previous page
               </Button>
-              <Button
-                level="secondary"
-                disabled={page >= meta.totalPages}
-                onClick={() => setPage((p) => p + 1)}
-              >
+              <Button level="secondary" disabled={page >= meta.totalPages} onClick={() => setPage((p) => p + 1)}>
                 Next page
               </Button>
             </div>

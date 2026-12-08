@@ -1,17 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { PackagePlus, SlidersHorizontal, Trash2, TriangleAlert } from 'lucide-react';
+import { LayoutGrid, List, PackagePlus, SlidersHorizontal, Trash2, TriangleAlert } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { drugsApi, inventoryApi } from '../../api/endpoints';
 import type { Batch, BatchStatus } from '../../api/types';
 import { AppShell } from '../../components/layout/AppShell';
 import { Button } from '../../components/ui/Button';
-import { DataTable, TBody, Td, Th, THead, Tr } from '../../components/ui/DataTable';
+import { DataTable, TBody, Td, Th, THead, Tr, type TableDensity } from '../../components/ui/DataTable';
 import { Dialog } from '../../components/ui/Dialog';
 import { FilterChip, FilterChipRow } from '../../components/ui/FilterChip';
 import { FormField, TextInput } from '../../components/ui/FormField';
 import { InlineBanner } from '../../components/ui/InlineBanner';
-import { EmptyState, ErrorAlert, LoadingState, SuccessBanner } from '../../components/ui/StateFeedback';
+import { EmptyState, ErrorAlert, LoadingState } from '../../components/ui/StateFeedback';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { StockBar } from '../../components/ui/StockBar';
+import { useToast } from '../../components/ui/Toast';
 import { BATCH_STATUS, DRUG_FORM, STORAGE_LOCATION_TYPE, plural } from '../../lib/labels';
 import { formatRecordDate } from '../../lib/format';
 
@@ -37,9 +39,11 @@ function daysUntil(date: string): number {
 
 export function AdminBatchesPage() {
   const queryClient = useQueryClient();
+  const { show } = useToast();
 
   const [statusFilter, setStatusFilter] = useState<'' | BatchStatus>('');
   const [nearExpiryOnly, setNearExpiryOnly] = useState(false);
+  const [density, setDensity] = useState<TableDensity>('comfortable');
   const [createOpen, setCreateOpen] = useState(false);
 
   const [drugId, setDrugId] = useState('');
@@ -54,7 +58,6 @@ export function AdminBatchesPage() {
   const [quantity, setQuantity] = useState('10');
   const [reason, setReason] = useState('');
   const [actionError, setActionError] = useState<string | null>(null);
-  const [confirmation, setConfirmation] = useState<string | null>(null);
 
   const batchesQuery = useQuery({
     queryKey: ['admin', 'batches', statusFilter, nearExpiryOnly],
@@ -90,9 +93,7 @@ export function AdminBatchesPage() {
   const createBatch = useMutation({
     mutationFn: inventoryApi.createBatch,
     onSuccess: (created) => {
-      setConfirmation(
-        `Batch ${created.batchNumber} received with ${plural(created.quantityOnHand, 'unit')}.`,
-      );
+      show({ message: `Batch ${created.batchNumber} received with ${plural(created.quantityOnHand, 'unit')}`, tone: 'ok' });
       setCreateOpen(false);
       refresh();
     },
@@ -115,11 +116,13 @@ export function AdminBatchesPage() {
       return inventoryApi.discardBatch(payload.batch.id, { reason: payload.reason });
     },
     onSuccess: (updated, variables) => {
-      setConfirmation(
-        variables.type === 'discard'
-          ? `Discarded the remaining stock in ${updated.batchNumber}.`
-          : `Recorded the change in ${updated.batchNumber}.`,
-      );
+      show({
+        message:
+          variables.type === 'discard'
+            ? `Discarded the remaining stock in ${updated.batchNumber}`
+            : `Recorded the change in ${updated.batchNumber}`,
+        tone: 'ok',
+      });
       setStockAction(null);
       refresh();
     },
@@ -203,8 +206,6 @@ export function AdminBatchesPage() {
       subtitle="Batches, expiry dates, storage, stock counts, and discards for this depot"
     >
       <div className="space-y-4">
-        <SuccessBanner message={confirmation} onDismiss={() => setConfirmation(null)} />
-
         {lowStockItems.length > 0 ? (
           <InlineBanner family="warn">
             {lowStockItems.length === 1
@@ -234,16 +235,46 @@ export function AdminBatchesPage() {
             />
           </div>
 
-          <Button
-            level="primary"
-            icon={<PackagePlus aria-hidden="true" className="h-4 w-4" />}
-            onClick={() => {
-              setCreateError(null);
-              setCreateOpen(true);
-            }}
-          >
-            Receive new batch
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="Row density"
+              className="inline-flex overflow-hidden rounded-control border border-border"
+            >
+              {(['comfortable', 'compact'] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  onClick={() => setDensity(option)}
+                  aria-pressed={density === option}
+                  className={[
+                    'inline-flex h-8 items-center gap-1.5 px-2.5 text-caption',
+                    density === option
+                      ? 'bg-action-subtle font-medium text-action'
+                      : 'bg-surface-panel text-secondary hover:bg-surface-subtle',
+                  ].join(' ')}
+                >
+                  {option === 'comfortable' ? (
+                    <LayoutGrid aria-hidden="true" className="h-3.5 w-3.5" />
+                  ) : (
+                    <List aria-hidden="true" className="h-3.5 w-3.5" />
+                  )}
+                  {option === 'comfortable' ? 'Comfortable' : 'Compact'}
+                </button>
+              ))}
+            </div>
+
+            <Button
+              level="primary"
+              icon={<PackagePlus aria-hidden="true" className="h-4 w-4" />}
+              onClick={() => {
+                setCreateError(null);
+                setCreateOpen(true);
+              }}
+            >
+              Receive new batch
+            </Button>
+          </div>
         </div>
 
         {batchesQuery.isLoading ? (
@@ -261,84 +292,101 @@ export function AdminBatchesPage() {
             }
           />
         ) : (
-          <DataTable label="Inventory batches">
-            <THead>
-              <Tr>
-                <Th>Batch</Th>
-                <Th>Drug</Th>
-                <Th>Location</Th>
-                <Th>Expiry</Th>
-                <Th numeric>On hand</Th>
-                <Th numeric>Reserved</Th>
-                <Th numeric>Available</Th>
-                <Th>Status</Th>
-                <Th>
-                  <span className="sr-only">Actions</span>
-                </Th>
-              </Tr>
-            </THead>
-            <TBody>
-              {batches.map((batch) => {
-                const remaining = daysUntil(batch.expiryDate);
-                return (
-                  <Tr key={batch.id}>
-                    <Td mono>{batch.batchNumber}</Td>
-                    <Td>
-                      <p className="font-medium text-primary">{batch.drugName}</p>
-                      <p className="font-mono text-caption text-tertiary">{batch.drugSku}</p>
-                    </Td>
-                    <Td mono>{batch.storageLocationCode}</Td>
-                    <Td>
-                      <span className="tabular-nums">{formatRecordDate(batch.expiryDate)}</span>
-                      {remaining > 0 && remaining <= 60 ? (
-                        <span className="mt-1 block">
-                          <StatusBadge family="warn">
-                            {plural(remaining, 'day')} left
-                          </StatusBadge>
-                        </span>
-                      ) : null}
-                    </Td>
-                    <Td numeric>{batch.quantityOnHand}</Td>
-                    <Td numeric>{batch.quantityReserved}</Td>
-                    <Td numeric className="font-medium">
-                      {batch.availableQuantity}
-                    </Td>
-                    <Td>
-                      <StatusBadge family={BATCH_STATUS[batch.status].family}>
-                        {BATCH_STATUS[batch.status].label}
-                      </StatusBadge>
-                    </Td>
-                    <Td>
-                      <div className="flex flex-wrap justify-end gap-2">
-                        <Button
-                          level="secondary"
-                          icon={<PackagePlus aria-hidden="true" className="h-3.5 w-3.5" />}
-                          onClick={() => openStockAction(batch, 'receive')}
-                        >
-                          Receive
-                        </Button>
-                        <Button
-                          level="secondary"
-                          icon={<SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />}
-                          onClick={() => openStockAction(batch, 'adjust')}
-                        >
-                          Adjust
-                        </Button>
-                        <Button
-                          level="secondary"
-                          icon={<Trash2 aria-hidden="true" className="h-3.5 w-3.5" />}
-                          disabled={batch.quantityOnHand <= 0 || batch.quantityReserved > 0}
-                          onClick={() => openStockAction(batch, 'discard')}
-                        >
-                          Discard
-                        </Button>
-                      </div>
-                    </Td>
-                  </Tr>
-                );
-              })}
-            </TBody>
-          </DataTable>
+          <div className="panel-surface overflow-hidden">
+            <DataTable label="Inventory batches">
+              <THead>
+                <Tr density={density}>
+                  <Th>Batch</Th>
+                  <Th>Drug</Th>
+                  <Th>Location</Th>
+                  <Th>Expiry</Th>
+                  <Th numeric>On hand</Th>
+                  <Th numeric>Reserved</Th>
+                  <Th numeric>Available</Th>
+                  <Th>Stock</Th>
+                  <Th>Status</Th>
+                  <Th>
+                    <span className="sr-only">Actions</span>
+                  </Th>
+                </Tr>
+              </THead>
+              <TBody>
+                {batches.map((batch) => {
+                  const remaining = daysUntil(batch.expiryDate);
+                  return (
+                    <Tr key={batch.id} density={density}>
+                      <Td mono density={density}>{batch.batchNumber}</Td>
+                      <Td density={density}>
+                        <p className="font-medium text-primary">{batch.drugName}</p>
+                        <p className="font-mono text-caption text-tertiary">{batch.drugSku}</p>
+                      </Td>
+                      <Td mono density={density}>{batch.storageLocationCode}</Td>
+                      <Td density={density}>
+                        <span className="tabular-nums">{formatRecordDate(batch.expiryDate)}</span>
+                        {remaining > 0 && remaining <= 60 ? (
+                          <span className="mt-1 block">
+                            <StatusBadge family={remaining <= 14 ? 'danger' : 'warn'}>
+                              {plural(remaining, 'day')} left
+                            </StatusBadge>
+                          </span>
+                        ) : remaining <= 0 ? (
+                          <span className="mt-1 block">
+                            <StatusBadge family="neutral">{plural(0, 'day')} left</StatusBadge>
+                          </span>
+                        ) : null}
+                      </Td>
+                      <Td numeric density={density}>{batch.quantityOnHand}</Td>
+                      <Td numeric density={density}>{batch.quantityReserved}</Td>
+                      <Td numeric density={density} className="font-medium">
+                        {batch.availableQuantity}
+                      </Td>
+                      <Td density={density}>
+                        <StockBar
+                          available={batch.availableQuantity}
+                          reserved={batch.quantityReserved}
+                          onHand={batch.quantityOnHand}
+                        />
+                      </Td>
+                      <Td density={density}>
+                        <StatusBadge family={BATCH_STATUS[batch.status].family}>
+                          {BATCH_STATUS[batch.status].label}
+                        </StatusBadge>
+                      </Td>
+                      <Td density={density}>
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          <Button
+                            level="secondary"
+                            aria-label={`Receive stock into ${batch.batchNumber}`}
+                            icon={<PackagePlus aria-hidden="true" className="h-3.5 w-3.5" />}
+                            onClick={() => openStockAction(batch, 'receive')}
+                          >
+                            Receive
+                          </Button>
+                          <Button
+                            level="secondary"
+                            aria-label={`Adjust the count for ${batch.batchNumber}`}
+                            icon={<SlidersHorizontal aria-hidden="true" className="h-3.5 w-3.5" />}
+                            onClick={() => openStockAction(batch, 'adjust')}
+                          >
+                            Adjust
+                          </Button>
+                          <Button
+                            level="secondary"
+                            aria-label={`Discard the remaining stock in ${batch.batchNumber}`}
+                            icon={<Trash2 aria-hidden="true" className="h-3.5 w-3.5" />}
+                            disabled={batch.quantityOnHand <= 0 || batch.quantityReserved > 0}
+                            onClick={() => openStockAction(batch, 'discard')}
+                          >
+                            Discard
+                          </Button>
+                        </div>
+                      </Td>
+                    </Tr>
+                  );
+                })}
+              </TBody>
+            </DataTable>
+          </div>
         )}
 
         <p className="flex items-center gap-2 text-caption text-tertiary">

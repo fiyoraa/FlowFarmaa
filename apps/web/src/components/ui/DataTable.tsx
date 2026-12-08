@@ -1,10 +1,13 @@
 import type { ReactNode, ThHTMLAttributes, TdHTMLAttributes } from 'react';
 
 /*
- * Records are tables. Sticky header, 40 px rows, no zebra striping, numbers right
- * aligned, identifiers in mono, and the empty state lives inside the body rather
- * than as a detached box. Under 900 px the table scrolls in its own container.
+ * Records are tables. Sticky header, 44 px rows in comfortable density and
+ * 36 px in compact, no zebra striping, numbers right aligned, identifiers in
+ * mono, and the empty state lives inside the body rather than as a detached box.
+ * Under 900 px the table scrolls in its own container.
  */
+
+export type TableDensity = 'comfortable' | 'compact';
 
 export function DataTable({
   children,
@@ -17,7 +20,7 @@ export function DataTable({
   className?: string;
 }) {
   return (
-    <div className="-mx-1 overflow-x-auto px-1">
+    <div className="overflow-x-auto">
       <table
         aria-label={label}
         className={['w-full border-collapse text-body', className].join(' ')}
@@ -40,16 +43,19 @@ export function Tr({
   children,
   className = '',
   interactive = false,
+  density = 'comfortable',
 }: {
   children: ReactNode;
   className?: string;
   interactive?: boolean;
+  density?: TableDensity;
 }) {
   return (
     <tr
       className={[
-        'h-10 border-b border-border',
-        interactive ? 'cursor-pointer transition-colors duration-150 ease-out hover:bg-surface-subtle' : '',
+        density === 'compact' ? 'h-9' : 'h-11',
+        'border-b border-border',
+        interactive ? 'cursor-pointer transition-colors duration-fast ease-out-token hover:bg-surface-subtle' : '',
         className,
       ].join(' ')}
     >
@@ -85,12 +91,18 @@ export function Td({
   numeric = false,
   mono = false,
   className = '',
+  density = 'comfortable',
   ...rest
-}: TdHTMLAttributes<HTMLTableCellElement> & { numeric?: boolean; mono?: boolean }) {
+}: TdHTMLAttributes<HTMLTableCellElement> & {
+  numeric?: boolean;
+  mono?: boolean;
+  density?: TableDensity;
+}) {
   return (
     <td
       className={[
-        'px-3 py-2 align-middle',
+        'align-middle',
+        density === 'compact' ? 'px-2 py-1' : 'px-3 py-2',
         numeric ? 'text-right tabular-nums' : 'text-left',
         mono ? 'font-mono text-caption' : '',
         className,
@@ -106,7 +118,7 @@ export function Td({
 export function TableEmptyRow({ colSpan, children }: { colSpan: number; children: ReactNode }) {
   return (
     <tr>
-      <td colSpan={colSpan} className="px-3 py-8 text-center text-body text-tertiary">
+      <td colSpan={colSpan} className="px-3 py-10 text-center text-body text-tertiary">
         {children}
       </td>
     </tr>
