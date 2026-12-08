@@ -418,6 +418,7 @@ export function CreatePrescriptionPage() {
               <EmptyState
                 title="No medications yet"
                 description="Search the formulary below and add the first medication."
+                illustration="blister"
               />
             </div>
           )}

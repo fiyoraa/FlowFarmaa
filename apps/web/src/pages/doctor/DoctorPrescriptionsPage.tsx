@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, ChevronUp, FilePlus2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { prescriptionsApi } from '../../api/endpoints';
 import type { PrescriptionDetail, PrescriptionStatus } from '../../api/types';
 import { AppShell } from '../../components/layout/AppShell';
-import { Button } from '../../components/ui/Button';
+import { Button, ButtonLink } from '../../components/ui/Button';
 import { Dialog } from '../../components/ui/Dialog';
 import { FilterChip, FilterChipRow } from '../../components/ui/FilterChip';
 import { EmptyState, ErrorAlert, LoadingState, SuccessBanner } from '../../components/ui/StateFeedback';
@@ -104,13 +104,13 @@ export function DoctorPrescriptionsPage() {
             ))}
           </FilterChipRow>
 
-          <Link
+          <ButtonLink
             to="/doctor/new"
-            className="inline-flex h-9 items-center gap-2 rounded-control bg-action px-3 text-body font-medium text-action-contrast hover:bg-action-hover"
+            level="primary"
+            icon={<FilePlus2 aria-hidden="true" className="h-4 w-4" />}
           >
-            <FilePlus2 aria-hidden="true" className="h-4 w-4" />
             New prescription
-          </Link>
+          </ButtonLink>
         </div>
 
         {prescriptionsQuery.isLoading ? (
@@ -128,14 +128,15 @@ export function DoctorPrescriptionsPage() {
                 ? 'Choose another status, or write a new prescription.'
                 : 'Prescriptions you write appear here with their progress in the pharmacy.'
             }
+            illustration="clipboard"
             action={
-              <Link
+              <ButtonLink
                 to="/doctor/new"
-                className="inline-flex h-9 items-center gap-2 rounded-control bg-action px-3 text-body font-medium text-action-contrast hover:bg-action-hover"
+                level="primary"
+                icon={<FilePlus2 aria-hidden="true" className="h-4 w-4" />}
               >
-                <FilePlus2 aria-hidden="true" className="h-4 w-4" />
                 Write a prescription
-              </Link>
+              </ButtonLink>
             }
           />
         ) : (

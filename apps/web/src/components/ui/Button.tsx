@@ -1,4 +1,5 @@
-import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { forwardRef, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 export type ButtonLevel = 'primary' | 'secondary' | 'tertiary' | 'destructive';
 export type ButtonSize = 'md' | 'lg' | 'touch';
@@ -73,5 +74,40 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       )}
       <span className={loading ? 'opacity-80' : undefined}>{label}</span>
     </button>
+  );
+});
+
+export interface ButtonLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'href'> {
+  /** Route or address, from react-router's Link. */
+  to: string;
+  level?: ButtonLevel;
+  size?: ButtonSize;
+  icon?: ReactNode;
+}
+
+/**
+ * A navigation that must look like the primary action, for example "Write a
+ * prescription" on an empty screen. It shares the Button's classes so a link
+ * and a button never drift apart in weight, fill, or press feedback.
+ */
+export const ButtonLink = forwardRef<HTMLAnchorElement, ButtonLinkProps>(function ButtonLink(
+  { level = 'secondary', size = 'md', icon, className = '', children, ...rest },
+  ref,
+) {
+  return (
+    <Link
+      ref={ref}
+      className={[
+        'pressable inline-flex items-center justify-center gap-2 rounded-control font-medium',
+        'transition-[background-color,color,filter,box-shadow] duration-fast ease-out-token',
+        LEVEL_CLASSES[level],
+        SIZE_CLASSES[size],
+        className,
+      ].join(' ')}
+      {...rest}
+    >
+      {icon}
+      <span>{children}</span>
+    </Link>
   );
 });

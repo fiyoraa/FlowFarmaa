@@ -189,6 +189,7 @@ export function PatientDashboardPage() {
           <EmptyState
             title="No prescriptions yet"
             description="When a hospital doctor writes a prescription for you, it appears here with its next step."
+            illustration="clipboard"
           />
         ) : (
           <ul className="space-y-4">

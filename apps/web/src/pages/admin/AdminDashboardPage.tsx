@@ -83,7 +83,7 @@ function AttentionCell({ item }: { item: AttentionItem }) {
       <p className="min-w-0 text-caption text-secondary">{item.detail}</p>
       <span className="mt-1 inline-flex items-center gap-1 text-caption font-medium text-action">
         {item.action}
-        <ArrowUpRight aria-hidden="true" className="h-3 w-3 transition-transform duration-fast ease-out-token group-hover:translate-x-0.5" />
+        <ArrowUpRight aria-hidden="true" className="h-3 w-3" />
       </span>
     </Link>
   );

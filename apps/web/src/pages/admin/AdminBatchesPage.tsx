@@ -285,6 +285,7 @@ export function AdminBatchesPage() {
           <EmptyState
             title="No batches match this filter"
             description="Clear the status filter, or receive a new batch into this depot."
+            illustration="blister"
             action={
               <Button level="secondary" onClick={() => setCreateOpen(true)}>
                 Receive new batch
