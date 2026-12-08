@@ -12,6 +12,7 @@ import { FormField, Select, TextArea, TextInput } from '../components/ui/FormFie
 import { InlineBanner } from '../components/ui/InlineBanner';
 import { DemoBar, PageHeader } from '../components/ui/PageHeader';
 import { SlaIndicator } from '../components/ui/SlaIndicator';
+import { SlotPicker } from '../components/ui/SlotPicker';
 import { StageEmpty, StageHeader } from '../components/ui/StageHeader';
 import { AttentionBadge, StatusBadge } from '../components/ui/StatusBadge';
 import { EmptyState, ErrorAlert, LoadingState, SuccessBanner } from '../components/ui/StateFeedback';
@@ -192,5 +193,52 @@ describe('app shell accessibility', () => {
     const { container } = wrap(<PageHeader title="Cold chain" subtitle="Fridge status" />);
     await expectNoA11yViolations(container, 'page header');
     expect(screen.getByRole('heading', { level: 1, name: 'Cold chain' })).toBeInTheDocument();
+  });
+});
+
+describe('step 9 page accessibility', () => {
+  it('the slot picker is a labelled radio group with one tab stop', async () => {
+    const slots = [
+      {
+        id: 'slot-1',
+        counterId: 'c-1',
+        counterCode: 'CTR-A1',
+        counterName: 'Outpatient counter 1',
+        pharmacyId: 'depot-a',
+        slotDate: '2026-12-09',
+        startTime: '2026-12-09T02:00:00.000Z',
+        endTime: '2026-12-09T02:30:00.000Z',
+        capacity: 10,
+        booked: 4,
+        remainingCapacity: 6,
+        isActive: true,
+      },
+      {
+        id: 'slot-2',
+        counterId: 'c-1',
+        counterCode: 'CTR-A1',
+        counterName: 'Outpatient counter 1',
+        pharmacyId: 'depot-a',
+        slotDate: '2026-12-09',
+        startTime: '2026-12-09T03:00:00.000Z',
+        endTime: '2026-12-09T03:30:00.000Z',
+        capacity: 10,
+        booked: 10,
+        remainingCapacity: 0,
+        isActive: true,
+      },
+    ];
+
+    const { container } = wrap(
+      <SlotPicker slots={slots} selectedId={null} onSelect={() => undefined} />,
+    );
+
+    await expectNoA11yViolations(container, 'slot picker');
+    const radios = screen.getAllByRole('radio');
+    expect(radios).toHaveLength(2);
+    // One tab stop: the bookable slot. The full one is skipped by Tab.
+    expect(radios[0]).toHaveAttribute('tabindex', '0');
+    expect(radios[1]).toHaveAttribute('tabindex', '-1');
+    expect(radios[1]).toBeDisabled();
   });
 });
