@@ -6,7 +6,7 @@ import { AppShell } from '../../components/layout/AppShell';
 import { Button } from '../../components/ui/Button';
 import { DataTable, TBody, Td, Th, THead, Tr, TableEmptyRow } from '../../components/ui/DataTable';
 import { FilterChip, FilterChipRow } from '../../components/ui/FilterChip';
-import { FormField, TextInput } from '../../components/ui/FormField';
+import { FormField, Select, TextInput } from '../../components/ui/FormField';
 import { EmptyState, ErrorAlert, LoadingState } from '../../components/ui/StateFeedback';
 import { StatusBadge } from '../../components/ui/StatusBadge';
 import { LEDGER_MOVEMENT, plural } from '../../lib/labels';
@@ -71,14 +71,14 @@ export function AdminLedgerPage() {
         <div className="panel-surface grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
           <FormField label="Movement type">
             {({ controlId }) => (
-              <select
+              <Select
                 id={controlId}
                 value={movementType}
                 onChange={(event) => {
                   setMovementType(event.target.value as '' | LedgerMovementType);
                   setPage(1);
                 }}
-                className="h-9 w-full rounded-control border border-border-strong bg-surface-panel px-3 text-body text-primary"
+                
               >
                 <option value="">All movements</option>
                 {MOVEMENT_TYPES.map((type) => (
@@ -86,20 +86,20 @@ export function AdminLedgerPage() {
                     {LEDGER_MOVEMENT[type].label}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </FormField>
 
           <FormField label="Medication">
             {({ controlId }) => (
-              <select
+              <Select
                 id={controlId}
                 value={drugId}
                 onChange={(event) => {
                   setDrugId(event.target.value);
                   setPage(1);
                 }}
-                className="h-9 w-full rounded-control border border-border-strong bg-surface-panel px-3 text-body text-primary"
+                
               >
                 <option value="">All drugs</option>
                 {(drugsQuery.data?.items ?? []).map((drug) => (
@@ -107,7 +107,7 @@ export function AdminLedgerPage() {
                     {drug.genericName}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </FormField>
 

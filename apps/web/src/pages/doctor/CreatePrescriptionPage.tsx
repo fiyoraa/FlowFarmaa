@@ -6,7 +6,7 @@ import { drugsApi, patientsApi, pharmaciesApi, prescriptionsApi } from '../../ap
 import type { Drug, PatientAllergy, PatientSummary } from '../../api/types';
 import { AppShell } from '../../components/layout/AppShell';
 import { Button } from '../../components/ui/Button';
-import { FormField, TextInput } from '../../components/ui/FormField';
+import { FormField, Select, TextInput } from '../../components/ui/FormField';
 import { InlineBanner } from '../../components/ui/InlineBanner';
 import { EmptyState, ErrorAlert } from '../../components/ui/StateFeedback';
 import { SeverityBadge, StatusBadge } from '../../components/ui/StatusBadge';
@@ -279,18 +279,18 @@ export function CreatePrescriptionPage() {
           <div className="mt-4">
             <FormField label="Pharmacy depot">
               {({ controlId }) => (
-                <select
+                <Select
                   id={controlId}
                   value={pharmacyId}
                   onChange={(event) => setPharmacyId(event.target.value)}
-                  className="h-9 w-full rounded-control border border-border-strong bg-surface-panel px-3 text-body text-primary"
+                  
                 >
                   {(pharmaciesQuery.data ?? []).map((pharmacy) => (
                     <option key={pharmacy.id} value={pharmacy.id}>
                       {pharmacy.name} ({pharmacy.code})
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
             </FormField>
           </div>

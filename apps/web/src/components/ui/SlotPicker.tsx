@@ -103,7 +103,7 @@ export function SlotPicker({ slots, selectedId, onSelect, label = 'Pickup slots'
                     disabled={full}
                     className={[
                       'flex min-h-[44px] w-full items-center justify-between gap-3 rounded-control border px-3 py-2 text-left',
-                      'transition-colors duration-150 ease-out',
+                      'transition-colors duration-fast ease-out-token',
                       selected
                         ? 'border-action bg-action-subtle'
                         : 'border-border bg-surface-panel hover:bg-surface-subtle',

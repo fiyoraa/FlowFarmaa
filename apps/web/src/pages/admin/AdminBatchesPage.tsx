@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button';
 import { DataTable, TBody, Td, Th, THead, Tr, type TableDensity } from '../../components/ui/DataTable';
 import { Dialog } from '../../components/ui/Dialog';
 import { FilterChip, FilterChipRow } from '../../components/ui/FilterChip';
-import { FormField, TextInput } from '../../components/ui/FormField';
+import { FormField, Select, TextInput } from '../../components/ui/FormField';
 import { InlineBanner } from '../../components/ui/InlineBanner';
 import { EmptyState, ErrorAlert, LoadingState } from '../../components/ui/StateFeedback';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -422,14 +422,14 @@ export function AdminBatchesPage() {
 
           <FormField label="Medication" required>
             {({ controlId }) => (
-              <select
+              <Select
                 id={controlId}
                 value={drugId}
                 onChange={(event) => {
                   setDrugId(event.target.value);
                   setStorageLocationId('');
                 }}
-                className="h-9 w-full rounded-control border border-border-strong bg-surface-panel px-3 text-body text-primary"
+                
               >
                 <option value="">Choose a medication</option>
                 {drugs.map((drug) => (
@@ -438,7 +438,7 @@ export function AdminBatchesPage() {
                     {drug.requiresColdChain ? ', cold chain' : ''}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </FormField>
 
@@ -448,11 +448,11 @@ export function AdminBatchesPage() {
             helper={selectedDrug?.requiresColdChain ? 'This medication must go into a refrigerator.' : undefined}
           >
             {({ controlId }) => (
-              <select
+              <Select
                 id={controlId}
                 value={storageLocationId}
                 onChange={(event) => setStorageLocationId(event.target.value)}
-                className="h-9 w-full rounded-control border border-border-strong bg-surface-panel px-3 text-body text-primary"
+                
               >
                 <option value="">Choose a location</option>
                 {filteredLocations.map((location) => (
@@ -460,7 +460,7 @@ export function AdminBatchesPage() {
                     {location.code}, {STORAGE_LOCATION_TYPE[location.locationType]}
                   </option>
                 ))}
-              </select>
+              </Select>
             )}
           </FormField>
 
