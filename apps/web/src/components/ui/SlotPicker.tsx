@@ -49,7 +49,7 @@ export function SlotPicker({ slots, selectedId, onSelect, label = 'Pickup slots'
                       'flex min-h-[44px] w-full items-center justify-between gap-3 rounded-control border px-3 py-2 text-left',
                       'transition-colors duration-150 ease-out',
                       selected
-                        ? 'border-accent bg-accent-subtle'
+                        ? 'border-action bg-action-subtle'
                         : 'border-border bg-surface-panel hover:bg-surface-subtle',
                       slot.remainingCapacity === 0 ? 'cursor-not-allowed opacity-50' : '',
                     ].join(' ')}
@@ -59,7 +59,7 @@ export function SlotPicker({ slots, selectedId, onSelect, label = 'Pickup slots'
                         aria-hidden="true"
                         className={[
                           'flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
-                          selected ? 'border-accent bg-accent text-accent-contrast' : 'border-border-strong',
+                          selected ? 'border-action bg-action text-action-contrast' : 'border-border-strong',
                         ].join(' ')}
                       >
                         {selected ? <Check className="h-3 w-3" /> : null}

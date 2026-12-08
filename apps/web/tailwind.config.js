@@ -30,12 +30,6 @@ export default {
           subtle: 'var(--action-subtle)',
           contrast: 'var(--action-contrast)',
         },
-        accent: {
-          DEFAULT: 'var(--accent)',
-          hover: 'var(--accent-hover)',
-          subtle: 'var(--accent-subtle)',
-          contrast: 'var(--accent-contrast)',
-        },
         ice: { DEFAULT: 'var(--ice)', subtle: 'var(--ice-subtle)' },
         ok: { DEFAULT: 'var(--ok)', subtle: 'var(--ok-subtle)' },
         warn: { DEFAULT: 'var(--warn)', subtle: 'var(--warn-subtle)' },
@@ -51,8 +45,6 @@ export default {
         tertiary: 'var(--text-tertiary)',
         action: 'var(--action)',
         'action-contrast': 'var(--action-contrast)',
-        accent: 'var(--accent)',
-        'accent-contrast': 'var(--accent-contrast)',
         'danger-contrast': 'var(--danger-contrast)',
         ok: 'var(--ok)',
         warn: 'var(--warn)',
@@ -96,7 +88,6 @@ export default {
       },
       outlineColor: {
         action: 'var(--action)',
-        accent: 'var(--accent)',
         border: {
           DEFAULT: 'var(--border)',
           strong: 'var(--border-strong)',

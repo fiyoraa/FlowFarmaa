@@ -76,7 +76,7 @@ export function RegisterPage() {
       <div className="mx-auto max-w-xl space-y-4">
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-control bg-accent text-accent-contrast">
+            <span className="flex h-9 w-9 items-center justify-center rounded-control bg-action text-action-contrast">
               <Pill aria-hidden="true" className="h-5 w-5" />
             </span>
             <span>
@@ -101,7 +101,7 @@ export function RegisterPage() {
         <section className="panel-surface p-4 sm:p-6">
           <Link
             to="/login"
-            className="inline-flex items-center gap-2 text-caption font-medium text-accent hover:underline"
+            className="inline-flex items-center gap-2 text-caption font-medium text-action hover:underline"
           >
             <ArrowLeft aria-hidden="true" className="h-4 w-4" />
             Back to sign in
@@ -118,7 +118,7 @@ export function RegisterPage() {
               <button
                 type="button"
                 onClick={useSamplePatient}
-                className="font-medium text-accent underline"
+                className="font-medium text-action underline"
               >
                 Fill the sample patient
               </button>

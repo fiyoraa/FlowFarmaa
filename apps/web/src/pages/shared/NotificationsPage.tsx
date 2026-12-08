@@ -42,7 +42,7 @@ function NotificationRow({
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           {!item.isRead ? (
-            <BellRing aria-label="Unread" className="h-3.5 w-3.5 shrink-0 text-accent" />
+            <BellRing aria-label="Unread" className="h-3.5 w-3.5 shrink-0 text-action" />
           ) : null}
           <StatusBadge family={TYPE_FAMILY[item.type]}>
             {NOTIFICATION_TYPE[item.type]}

@@ -106,7 +106,7 @@ export function DoctorPrescriptionsPage() {
 
           <Link
             to="/doctor/new"
-            className="inline-flex h-9 items-center gap-2 rounded-control bg-accent px-3 text-body font-medium text-accent-contrast hover:bg-accent-hover"
+            className="inline-flex h-9 items-center gap-2 rounded-control bg-action px-3 text-body font-medium text-action-contrast hover:bg-action-hover"
           >
             <FilePlus2 aria-hidden="true" className="h-4 w-4" />
             New prescription
@@ -131,7 +131,7 @@ export function DoctorPrescriptionsPage() {
             action={
               <Link
                 to="/doctor/new"
-                className="inline-flex h-9 items-center gap-2 rounded-control bg-accent px-3 text-body font-medium text-accent-contrast hover:bg-accent-hover"
+                className="inline-flex h-9 items-center gap-2 rounded-control bg-action px-3 text-body font-medium text-action-contrast hover:bg-action-hover"
               >
                 <FilePlus2 aria-hidden="true" className="h-4 w-4" />
                 Write a prescription

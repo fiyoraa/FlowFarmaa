@@ -105,7 +105,7 @@ export function PharmacistPickupsPage() {
                       Prescription{' '}
                       <Link
                         to={`/pharmacist/prescriptions/${booking.prescriptionId}`}
-                        className="font-mono font-medium text-accent hover:underline"
+                        className="font-mono font-medium text-action hover:underline"
                       >
                         {booking.prescriptionNumber}
                       </Link>
