@@ -4,7 +4,6 @@ import {
   Command,
   ThermometerSnowflake,
   ShieldAlert,
-  X,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { prescriptionsApi } from '../../api/endpoints';
@@ -84,22 +83,43 @@ function QueueRowView({
   const changed = useRowChangeHighlight(rx.status);
   const drugSummary = rx.items.map((item) => item.drugName || 'Medication').join(', ');
   const action = STAGE_ACTION[rx.status];
+  const isBlocked = rx.status === 'NEEDS_ATTENTION';
 
   return (
     <li>
+      {/*
+        The row is the control, not a div with a click handler: it takes a tab
+        stop, answers Enter and Space, and names what it opens for a reader.
+      */}
       <div
         ref={rowRef}
+        role="button"
+        tabIndex={0}
+        aria-pressed={selected}
+        aria-label={`${rx.prescriptionNumber}, ${rx.patientName || 'outpatient'}, ${PRESCRIPTION_STATUS[rx.status].label}. ${action}.`}
         data-row-id={rx.id}
         onClick={onSelect}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onSelect();
+          }
+        }}
         className={[
           'relative cursor-pointer border-b border-border px-3 py-3 outline-offset-[-2px] transition-colors duration-fast ease-out-token',
           selected ? 'bg-action-subtle' : 'hover:bg-surface-subtle',
           changed ? 'row-changed' : '',
         ].join(' ')}
       >
-        {/* Over-target marker: a 3 px red edge, plus the text inside. */}
+        {/*
+          Urgency has a shape. An over-target row carries a solid 3 px danger
+          edge; a needs-attention row carries the same edge hatched, so the two
+          risk kinds stay distinct without colour and without a second badge.
+        */}
         {row.overTarget ? (
           <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-danger" />
+        ) : isBlocked ? (
+          <span aria-hidden="true" className="hatch-danger absolute inset-y-0 left-0 w-[3px]" />
         ) : selected ? (
           <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-action" />
         ) : null}
@@ -205,17 +225,24 @@ export function PharmacistQueuePage() {
     });
   };
 
-  // Keyboard: J and K or the arrow keys move, Enter opens, V and D act, ? explains.
+  // Keyboard: J and K or the arrow keys move, Enter and V open the detail on
+  // narrow screens where it is a drawer, ? explains. On a wide screen the
+  // detail is already beside the list, so opening the drawer there would only
+  // cover it.
+  const openDetail = () => {
+    if (!selectedRow) return;
+    const wide = typeof window.matchMedia === 'function'
+      ? window.matchMedia('(min-width: 1280px)').matches
+      : false;
+    if (!wide) setDrawerOpen(true);
+  };
+
   useKeyboardShortcut('j', () => moveSelection(1));
   useKeyboardShortcut('k', () => moveSelection(-1));
   useKeyboardShortcut('ArrowDown', () => moveSelection(1));
   useKeyboardShortcut('ArrowUp', () => moveSelection(-1));
-  useKeyboardShortcut('Enter', () => {
-    if (selectedRow) setDrawerOpen(true);
-  });
-  useKeyboardShortcut('v', () => {
-    if (selectedRow) setDrawerOpen(true);
-  });
+  useKeyboardShortcut('Enter', openDetail);
+  useKeyboardShortcut('v', openDetail);
   useKeyboardShortcut('?', () => setHelpOpen((value) => !value));
 
   const lastUpdated = formatClock(new Date());
@@ -384,31 +411,31 @@ export function PharmacistQueuePage() {
       wide
       pulse={pulse}
     >
-      {/* Desktop split view. Below 1100 px the detail becomes a drawer. */}
-      <div className="hidden min-h-[calc(100vh-9rem)] grid-cols-[minmax(340px,400px)_minmax(0,1fr)] gap-4 xl:grid">
+      {/*
+        One list in the DOM, not two. The column widths only apply at xl; below
+        that the same list sits full width and the detail moves into a drawer,
+        so a screen reader and the Tab order meet each row once.
+      */}
+      <div className="grid min-h-[calc(100vh-9rem)] grid-cols-1 gap-4 xl:grid-cols-[minmax(340px,400px)_minmax(0,1fr)]">
         <div className="panel-surface min-h-0 overflow-hidden">{list}</div>
-        <div className="panel-surface min-h-0 overflow-hidden">{detail}</div>
+        <div className="hidden panel-surface min-h-0 overflow-hidden xl:block">{detail}</div>
       </div>
 
-      {/* Narrow: list only, and the detail slides in from the right. */}
-      <div className="xl:hidden">
-        <div className="panel-surface overflow-hidden">{list}</div>
-        <Drawer
-          open={drawerOpen && Boolean(selectedId)}
-          title={selectedRow ? `Prescription ${selectedRow.rx.prescriptionNumber}` : 'Prescription'}
-          onClose={() => setDrawerOpen(false)}
-        >
-          {selectedId ? (
-            <PrescriptionDetailPanel
-              key={selectedId}
-              prescriptionId={selectedId}
-              embedded
-              onClose={() => setDrawerOpen(false)}
-              onChanged={() => void queueQuery.refetch()}
-            />
-          ) : null}
-        </Drawer>
-      </div>
+      <Drawer
+        open={drawerOpen && Boolean(selectedId)}
+        title={selectedRow ? `Prescription ${selectedRow.rx.prescriptionNumber}` : 'Prescription'}
+        onClose={() => setDrawerOpen(false)}
+      >
+        {selectedId ? (
+          <PrescriptionDetailPanel
+            key={selectedId}
+            prescriptionId={selectedId}
+            embedded
+            onClose={() => setDrawerOpen(false)}
+            onChanged={() => void queueQuery.refetch()}
+          />
+        ) : null}
+      </Drawer>
 
       <ShortcutHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
 
@@ -419,7 +446,6 @@ export function PharmacistQueuePage() {
           className="fixed bottom-4 left-1/2 z-30 -translate-x-1/2 rounded-full border border-border bg-surface-panel px-4 py-2 text-caption font-medium text-primary shadow-overlay xl:hidden"
         >
           Open {selectedRow.rx.prescriptionNumber}
-          <X aria-hidden="true" className="ml-1 inline h-3 w-3 align-[-1px]" />
         </button>
       ) : null}
     </AppShell>

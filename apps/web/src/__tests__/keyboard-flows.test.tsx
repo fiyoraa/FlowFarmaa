@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveStoredSession } from '../api/client';
 import {
   authApi,
+  coldChainApi,
   inventoryApi,
   notificationsApi,
   pickupApi,
@@ -16,6 +17,7 @@ import { AuthProvider } from '../contexts/AuthContext';
 import { ThemeProvider } from '../contexts/ThemeContext';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { PatientDashboardPage } from '../pages/patient/PatientDashboardPage';
+import { PharmacistQueuePage } from '../pages/pharmacist/PharmacistQueuePage';
 import { PrescriptionDetailPage } from '../pages/pharmacist/PrescriptionDetailPage';
 
 /*
@@ -287,5 +289,81 @@ describe('keyboard flows', () => {
     await waitFor(() =>
       expect(bookSpy).toHaveBeenCalledWith({ prescriptionId: 'rx-1', slotId: 'slot-2' }),
     );
+  });
+});
+
+describe('queue row keyboard behaviour', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+
+  it('a queue row is a tab stop that selects on Enter and Space', async () => {
+    saveStoredSession({
+      user: storedUser({
+        role: 'PHARMACIST',
+        patientId: null,
+        medicalRecordNumber: null,
+        email: 'pharmacist1.depota@flowfarmaa.test',
+        fullName: 'Maya Putri',
+        licenseNumber: 'SIPA-101',
+      }),
+      accessToken: 'token-1',
+      refreshToken: 'refresh-1',
+    });
+
+    vi.spyOn(notificationsApi, 'list').mockResolvedValue({
+      items: [],
+      unreadCount: 0,
+      meta: { page: 1, limit: 1, total: 0, totalPages: 1 },
+    });
+    vi.spyOn(inventoryApi, 'getOverview').mockResolvedValue({
+      items: [],
+      meta: { page: 1, limit: 50, total: 0, totalPages: 1 },
+    });
+    vi.spyOn(coldChainApi, 'listRefrigerators').mockResolvedValue([]);
+    vi.spyOn(prescriptionsApi, 'list').mockResolvedValue({
+      items: [
+        {
+          id: 'rx-1',
+          prescriptionNumber: 'RX-2026-0101',
+          pharmacyId: 'depot-a',
+          patientId: 'pt-1',
+          patientName: 'Budi Santoso',
+          patientMrn: 'MRN-2026-0001',
+          doctorId: 'doc-1',
+          status: 'SUBMITTED',
+          isCompounded: false,
+          submittedAt: new Date().toISOString(),
+          expiresAt: '2026-12-20T01:00:00.000Z',
+          items: [
+            {
+              id: 'item-1',
+              drugId: 'drug-1',
+              drugName: 'Paracetamol-F',
+              drugStrength: '500 mg',
+              isControlled: false,
+              dose: '500 mg',
+              frequency: '3x daily',
+              quantity: 12,
+              instructions: 'Take after meals',
+            },
+          ],
+        },
+      ],
+      meta: { page: 1, limit: 100, total: 1, totalPages: 1 },
+    });
+
+    wrap('/pharmacist', <PharmacistQueuePage />);
+
+    const row = await screen.findByRole('button', { name: /RX-2026-0101, Budi Santoso/ });
+    expect(row).toHaveAttribute('tabindex', '0');
+
+    fireEvent.keyDown(row, { key: 'Enter' });
+    await waitFor(() => expect(row).toHaveAttribute('aria-pressed', 'true'));
+
+    // Space selects the same row without error or navigation.
+    fireEvent.keyDown(row, { key: ' ' });
+    expect(row).toHaveAttribute('aria-pressed', 'true');
   });
 });
