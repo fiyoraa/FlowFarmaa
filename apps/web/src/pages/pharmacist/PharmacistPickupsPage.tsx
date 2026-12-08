@@ -7,8 +7,9 @@ import type { PickupBookingStatus } from '../../api/types';
 import { AppShell } from '../../components/layout/AppShell';
 import { Button } from '../../components/ui/Button';
 import { FilterChip, FilterChipRow } from '../../components/ui/FilterChip';
-import { EmptyState, ErrorAlert, LoadingState, SuccessBanner } from '../../components/ui/StateFeedback';
+import { EmptyState, ErrorAlert, LoadingState } from '../../components/ui/StateFeedback';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { useToast } from '../../components/ui/Toast';
 import { PICKUP_BOOKING_STATUS } from '../../lib/labels';
 import { formatSlotLine } from '../../lib/format';
 
@@ -23,8 +24,8 @@ const FILTERS: Array<{ value: '' | PickupBookingStatus; label: string }> = [
 
 export function PharmacistPickupsPage() {
   const queryClient = useQueryClient();
+  const { show } = useToast();
   const [statusFilter, setStatusFilter] = useState<'' | PickupBookingStatus>('');
-  const [confirmation, setConfirmation] = useState<string | null>(null);
 
   const bookingsQuery = useQuery({
     queryKey: ['pharmacist', 'pickup-bookings', statusFilter],
@@ -39,7 +40,7 @@ export function PharmacistPickupsPage() {
   const checkIn = useMutation({
     mutationFn: (id: string) => pickupApi.checkInBooking(id),
     onSuccess: (updated) => {
-      setConfirmation(`Checked in ${updated.bookingCode}.`);
+      show({ message: `Checked in ${updated.bookingCode}`, tone: 'ok' });
       refresh();
     },
   });
@@ -47,7 +48,7 @@ export function PharmacistPickupsPage() {
   const complete = useMutation({
     mutationFn: (id: string) => pickupApi.completeBooking(id),
     onSuccess: (updated) => {
-      setConfirmation(`Completed pickup ${updated.bookingCode}.`);
+      show({ message: `Completed pickup ${updated.bookingCode}`, tone: 'ok' });
       refresh();
     },
   });
@@ -60,7 +61,6 @@ export function PharmacistPickupsPage() {
       subtitle="Check in arriving patients and complete counter handovers"
     >
       <div className="space-y-4">
-        <SuccessBanner message={confirmation} onDismiss={() => setConfirmation(null)} />
         <ErrorAlert error={checkIn.error || complete.error} />
 
         <FilterChipRow label="Filter bookings by status">
@@ -82,13 +82,18 @@ export function PharmacistPickupsPage() {
           <EmptyState
             title="No pickup bookings"
             description="Bookings appear here once a patient with a ready prescription chooses a time."
+            illustration="clipboard"
           />
         ) : (
           <ul className="space-y-2">
             {items.map((booking) => (
               <li
                 key={booking.id}
-                className="panel-surface p-3 sm:p-4"
+                className={[
+                  'panel-surface relative overflow-hidden p-3 sm:p-4',
+                  // A booking at risk carries a shape marker, not only a colour.
+                  booking.isAtRisk ? 'pl-4 before:absolute before:inset-y-0 before:left-0 before:w-1 before:bg-danger' : '',
+                ].join(' ')}
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0 space-y-1">
@@ -126,6 +131,7 @@ export function PharmacistPickupsPage() {
                     {booking.status === 'CONFIRMED' ? (
                       <Button
                         level="primary"
+                        size="touch"
                         icon={<UserCheck aria-hidden="true" className="h-4 w-4" />}
                         loading={checkIn.isPending}
                         loadingLabel="Checking in"
@@ -137,6 +143,7 @@ export function PharmacistPickupsPage() {
                     {booking.status === 'CHECKED_IN' ? (
                       <Button
                         level="primary"
+                        size="touch"
                         icon={<CheckCircle2 aria-hidden="true" className="h-4 w-4" />}
                         loading={complete.isPending}
                         loadingLabel="Completing pickup"
