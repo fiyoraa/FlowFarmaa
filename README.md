@@ -1,19 +1,35 @@
-# FlowFarmaa: Hospital Outpatient Pharmacy and Cold-Chain System
+# FlowFarmaa Hospital Outpatient Pharmacy & Cold-Chain System
+
+![NestJS](https://img.shields.io/badge/NestJS-11-E0234E?logo=nestjs&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?logo=postgresql&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-7-47A248?logo=mongodb&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
 
 > [!CAUTION]
 > **Educational Portfolio Project Disclaimer**
 > FlowFarmaa is an educational portfolio project built to demonstrate full-stack backend concurrency control, polyglot persistence, workflow state machines, and role-based React UI engineering. **All patients, drugs, stock batches, allergy records, drug-drug interaction rules, and sensor readings are 100% fictional seed data.** This software must **NOT** be used for real medical, clinical, or pharmacy dispensing decisions.
+
+## Live Demo
+
+**[Try it live → fiyoraa.github.io/FlowFarmaa](https://fiyoraa.github.io/FlowFarmaa/)**
+
+The hosted demo runs in **Interactive Static Sandbox Mode**, so no backend is needed. Pick any of the 9 demo accounts on the login page and explore every role. Use the one-click **"Simulate Fridge A1 Excursion"** control to see the cold-chain reaction. Details: [docs/deployment.md](docs/deployment.md) and [ADR 0007](docs/decisions/0007-github-pages-static-demo-sandbox.md).
+
+## Highlights
+
+- **No overselling under concurrency:** FEFO batch reservation using `SELECT ... FOR UPDATE` and an append-only stock ledger.
+- **Workflow state machines** for prescriptions and pickup bookings, with all-or-nothing verification.
+- **Polyglot persistence:** PostgreSQL for transactions, MongoDB for sensor telemetry and audit logs.
+- **Cross-database reaction:** a refrigerator excursion quarantines batches and re-allocates active reservations automatically.
+- **Four role-based UIs** (Doctor, Pharmacist, Patient, Pharmacy Admin) with controlled-drug dual approval.
 
 ## Problem Statement
 
 Hospital outpatient pharmacies juggle strict safety, inventory, and service-time constraints simultaneously: doctors submit e-prescriptions while patients wait, pharmacists must verify allergies/interactions and reserve non-expired lots without overselling under concurrent load, patients queue unpredictably at pickup counters, and cold-chain refrigerators storing insulin or biologics risk silent spoilage if temperature excursions are not caught and reacted to immediately across active prescriptions.
 
 **FlowFarmaa** solves this end-to-end with an ACID PostgreSQL inventory ledger (`SELECT ... FOR UPDATE` + FEFO allocation), MongoDB time-series telemetry (`temperature_logs`, `excursion_events`, `audit_logs`), a cross-database excursion reaction engine, and role-based React interfaces for **Doctors**, **Pharmacists**, **Patients**, and **Pharmacy Admins**.
-
-## Live Demo on GitHub Pages
-
-- **Live Demo (`github.io`):** `https://<your-github-username>.github.io/<your-repo-name>/` _(update this line after pushing to GitHub and turning on Pages from the Actions source)_
-- When deployed to GitHub Pages without a backend variable (`VITE_API_URL`), the frontend runs in **demo mode** with all 9 demo accounts, a stored demo state, and a **"Simulate fridge failure"** control on Analytics and Cold chain. The interface says so in one line: "Demo mode. All data is fictional and stays in your browser." See [docs/deployment.md](docs/deployment.md) and [ADR 0007](docs/decisions/0007-github-pages-static-demo-sandbox.md).
 
 ## Architecture Diagram
 
@@ -43,32 +59,6 @@ flowchart LR
 | **`PHARMACIST`**     | Depot-scoped status queue board (`NEEDS_ATTENTION` alert highlight), clinical safety verification (allergy conflicts, `MAJOR`/`MODERATE` drug interactions with audited override, projected FEFO batch split), `prepare`, `ready`, and `dispense` transitions, second-pharmacist controlled-drug approval, counter pickup check-in and completion.                                                                                                       |
 | **`PATIENT`**        | Register via MRN + DOB, track 5-step prescription timeline, book/cancel pickup slots for `READY` prescriptions without overbooking, view `AT_RISK` and `NEEDS_ATTENTION` in-app alerts.                                                                                                                                                                                                                                                                  |
 | **`PHARMACY_ADMIN`** | Everything a pharmacist can do plus Recharts analytics dashboard (average and P90 waiting times against 30 and 60 min targets, stock alerts, near-expiry value at risk, pickup use and no-show rate, controlled ledger summary, cold chain timeline), drug formulary CRUD, batch receive/stock opname/discard, append-only ledger explorer, counter and slot management, refrigerator provisioning and excursion batch resolution (`DISCARD`/`RELEASE`). |
-
-## Design and UX
-
-The interface follows [`DESIGN.md`](DESIGN.md) version 2. It is a cold, precise operations tool that stays calm until something needs attention, built from a small token set and a shared component library.
-
-- **Identity.** Frost, ink, and ice. A deep navy sidebar anchors the app, cool tinted neutrals carry the surfaces, and a single cyan marks live data. Temperature is the visual language: in range is calm, near a limit warms to amber, out of range turns red and gains a hatch pattern so meaning never rests on colour.
-- **Signature features.** The depot pulse in the top bar counts what needs action and links to the screen that fixes it. The thermal strip and the live trace make the cold chain the strongest screen. The SLA meter shows time against target on every queue row.
-- **Tokens.** Every colour, space, radius, shadow, and motion value is defined once in `apps/web/src/styles/tokens.css` and exposed through Tailwind. A test fails the build on raw hex outside the two colour files, on an off-token radius, and on a Tailwind palette utility.
-- **Typography.** IBM Plex Sans for text, IBM Plex Sans Condensed for page titles and large figures, IBM Plex Mono for identifiers, all self-hosted so the Pages build makes no third-party request.
-- **Copy.** Sentence case, one interface language, no em dashes or en dashes, no hedge plurals, no developer language. One enum to label map in `src/lib/labels.ts`. A test fails the build on any banned pattern.
-- **Access and motion.** WCAG 2.2 AA in both themes, a visible focus ring, keyboard flows for signing in, verifying, and booking, and a reduced-motion path for every animation.
-
-Evidence lives in `docs/design-audit/`: a review sheet per step, with the commands, results, rubric scores, and the gaps carried forward. `docs/design-system.md` is the implementation reference: the exact tokens, the component rules, and every deliberate deviation from the brief with its reason.
-
-### Checking it yourself
-
-The design pass was run under a standing instruction not to take, save, or view screenshots. Evidence is test output plus the review sheets, and visual judgement is done by a person in a browser.
-
-Run `npm run dev --workspace=@flowfarmaa/web` with `apps/web/.env` set to `VITE_DEMO_MODE=true` to use the in-browser sandbox, sign in from the demo account list, and open:
-
-1. **Prescription queue** as pharmacist Maya Putri. The most urgent prescription and its risks should be readable from the list, and J, K, V, and ? should move and act without a mouse.
-2. **Cold chain** as pharmacy admin Rina Kusuma. Press "Simulate fridge failure" and watch FRIDGE-A2 leave range: the strip, the trace, and the affected summary should all rise together, and reduced motion should show it instantly.
-3. **Analytics**. The attention strip should lead, followed by the waiting-time chart with its target line and text summary.
-4. **My prescriptions** as patient Budi Santoso at 390 px. One next step, one action, and the bottom tab bar.
-
-Automated checks back these up: `design-system.test.ts` (copy and drift), `contrast.test.ts` (every token pair in both themes), the axe suites, and the three browser probes for utility classes, 390 px overflow, and runtime.
 
 ## Tech Stack
 
