@@ -67,6 +67,7 @@ jobs:
           VITE_DEMO_MODE: 'true'
         run: |
           npm run build --workspace=@flowfarmaa/web
+          npm run check:classes --workspace=@flowfarmaa/web
           npm run check:overflow --workspace=@flowfarmaa/web
           npm run check:runtime --workspace=@flowfarmaa/web
 

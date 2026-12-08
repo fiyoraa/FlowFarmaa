@@ -127,12 +127,14 @@ describe('Cold-Chain Excursions, Patient NEEDS_ATTENTION/AT_RISK & Notifications
     await waitFor(() => {
       expect(screen.getByText('RX-2026-COLD')).toBeInTheDocument();
     });
-    expect(screen.getByText(/Pharmacy review in progress/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/The pharmacy is resolving a stock issue for this prescription/i),
+    ).toBeInTheDocument();
     expect(screen.getByText(/^At risk$/i)).toBeInTheDocument();
     expect(
       screen.getByText(/Cold-chain excursion in FRIDGE-A1 affected prescription stock/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/You have 1 unread notification/i)).toBeInTheDocument();
+    expect(screen.getByText(/You have 1 unread message/i)).toBeInTheDocument();
   });
 
   it('allows marking notifications read and resolving excursion batches in AdminColdChainPage', async () => {
@@ -188,7 +190,7 @@ describe('Cold-Chain Excursions, Patient NEEDS_ATTENTION/AT_RISK & Notifications
     });
 
     const { unmount } = wrap(<NotificationsPage />);
-    const markBtn = await screen.findByRole('button', { name: /Mark read/i });
+    const markBtn = await screen.findByRole('button', { name: /Mark as read/i });
     fireEvent.click(markBtn);
     await waitFor(() => {
       expect(markReadSpy).toHaveBeenCalledWith('notif-1');

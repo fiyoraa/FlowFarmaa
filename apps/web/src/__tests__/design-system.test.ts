@@ -29,7 +29,8 @@ import { ROUTE_TITLES } from '../lib/page-titles';
  *
  * Three tiers:
  *   1. Hard failure, no allowlist: dashes, case, decoration, banned copy.
- *   2. Ratchet: the legacy counts in design-system-baseline.json may only fall.
+ *   2. Zero drift: no raw hex outside the two colour files, no off-token radius,
+ *      no Tailwind palette colour utility.
  *   3. Scope: a literal colour may only live in tokens.css or chart-theme.ts.
  */
 
@@ -47,14 +48,6 @@ const COLOUR_TOKEN_FILES = new Set([
   'apps/web/src/styles/tokens.css',
   'apps/web/src/lib/chart-theme.ts',
 ]);
-
-const BASELINE = JSON.parse(
-  readFileSync(join(WEB_ROOT, 'design-system-baseline.json'), 'utf8'),
-) as {
-  rawHex: Record<string, number>;
-  roundedOffToken: Record<string, number>;
-  paletteFamilies: Record<string, number>;
-};
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -210,9 +203,7 @@ describe('literal colours', () => {
     const outside = Object.keys(countByFile(HEX, IN_APP_SCOPE)).filter(
       (file) => !COLOUR_TOKEN_FILES.has(file),
     );
-    // Landing all of these is stages B to D. Until then the ratchet below holds
-    // the line and fails if the set grows or any count rises.
-    expect(outside).toEqual(Object.keys(BASELINE.rawHex));
+    expect(outside).toEqual([]);
   });
 
   it('are gone from the app entry and shell', () => {
@@ -230,58 +221,33 @@ describe('literal colours', () => {
 });
 
 /* ------------------------------------------------------------------ */
-/* 2. Ratchet against design-system-baseline.json                      */
+/* 2. Bad values may only grow                                         */
 /* ------------------------------------------------------------------ */
 
-function ratchet(
+function assertNoDrift(
   label: string,
   pattern: RegExp,
-  baseline: Record<string, number>,
   excludeFromCheck: (file: string) => boolean = () => false,
 ): void {
-  const current = Object.fromEntries(
-    Object.entries(countByFile(pattern)).filter(([file]) => !excludeFromCheck(file)),
+  const current = Object.keys(countByFile(pattern)).filter(
+    (file) => !excludeFromCheck(file),
   );
-  const problems: string[] = [];
-
-  for (const [file, count] of Object.entries(current)) {
-    const allowed = baseline[file];
-    if (allowed === undefined) {
-      problems.push(`${file} is new with ${count} hits and has no baseline entry`);
-    } else if (count > allowed) {
-      problems.push(`${file} went from ${allowed} to ${count}`);
-    }
-  }
-
-  // Improvement is reported, not failed: regenerating the baseline is a chore,
-  // and a stricter floor is still enforced by the growth check above. Run
-  // `npm run design:baseline --workspace=@flowfarmaa/web` after a stage lands.
-  const improved = Object.entries(baseline).filter(
-    ([file, allowed]) => (current[file] ?? 0) < allowed,
-  );
-  if (improved.length > 0) {
-    console.info(
-      `${label}: ${improved.length} file(s) improved. Regenerate the baseline: ` +
-        improved.map(([file]) => file).join(', '),
-    );
-  }
-
-  if (problems.length > 0) {
-    throw new Error(`${label}:\n${problems.join('\n')}`);
+  if (current.length > 0) {
+    throw new Error(`${label}:\n${current.join('\n')}`);
   }
 }
 
-describe('legacy design drift may only shrink', () => {
+describe('design drift stays at zero', () => {
   it('does not add raw hex outside the two colour files', () => {
-    ratchet('raw hex grew', HEX, BASELINE.rawHex, (file) => COLOUR_TOKEN_FILES.has(file));
+    assertNoDrift('raw hex', HEX, (file) => COLOUR_TOKEN_FILES.has(file));
   });
 
   it('does not add rounded-sm/md/lg/xl/2xl/3xl', () => {
-    ratchet('off-token radius grew', OFF_TOKEN_RADIUS, BASELINE.roundedOffToken);
+    assertNoDrift('off-token radius', OFF_TOKEN_RADIUS);
   });
 
   it('does not add Tailwind palette colour utilities', () => {
-    ratchet('palette colour grew', PALETTE_FAMILIES, BASELINE.paletteFamilies);
+    assertNoDrift('palette colour', PALETTE_FAMILIES);
   });
 });
 

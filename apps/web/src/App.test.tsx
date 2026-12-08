@@ -9,7 +9,7 @@ describe('App Auth & Demo Panel', () => {
     window.localStorage.clear();
   });
 
-  it('renders FlowFarmaa login, educational disclaimer, and quick-fills demo credentials', () => {
+  it('renders FlowFarmaa login, demo disclaimer, and quick-fills demo credentials', () => {
     const queryClient = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
@@ -24,7 +24,9 @@ describe('App Auth & Demo Panel', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'Sign in' })).toBeInTheDocument();
     expect(screen.getByText('FlowFarmaa')).toBeInTheDocument();
-    expect(screen.getByText(/Educational Portfolio Project Disclaimer/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/All people, prescriptions, and stock in this app are fictional/i),
+    ).toBeInTheDocument();
 
     const doctorPreset = screen.getByRole('button', { name: /Dr\. Andi Pratama/i });
     fireEvent.click(doctorPreset);

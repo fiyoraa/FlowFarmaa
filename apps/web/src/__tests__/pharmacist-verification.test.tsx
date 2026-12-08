@@ -170,21 +170,22 @@ describe('Pharmacist Verification Safety, FEFO Preview & Controlled Dual Approva
     renderDetail({ id: 'pharm-1', email: 'pharmacist1.depota@flowfarmaa.test', fullName: 'Maya' });
 
     await waitFor(() => {
-      expect(screen.getByText(/Allergy conflicts detected \(1\)/i)).toBeInTheDocument();
+      expect(screen.getByText(/1 allergy conflict/i)).toBeInTheDocument();
     });
+    expect(screen.getByText(/Amoxicillina-F against Penicillin/i)).toBeInTheDocument();
 
-    // FEFO split: 5 from LOT-SOON, 7 from LOT-LATE
+    // FEFO split: 5 from LOT-SOON, then LOT-LATE covers the remaining 7.
     expect(screen.getByText(/LOT-SOON/i)).toBeInTheDocument();
     expect(screen.getByText(/LOT-LATE/i)).toBeInTheDocument();
 
     const verifyBtn = screen.getByRole('button', { name: /Verify and reserve stock/i });
     fireEvent.click(verifyBtn);
     expect(
-      screen.getByText(/require a documented override reason before verifying/i),
+      screen.getByText(/Record why this safety warning is being overridden/i),
     ).toBeInTheDocument();
     expect(verifySpy).not.toHaveBeenCalled();
 
-    fireEvent.change(screen.getByLabelText(/Clinical override justification/i), {
+    fireEvent.change(screen.getByLabelText(/Why is this safe to dispense/i), {
       target: { value: 'Confirmed prior tolerance with Dr. Andi' },
     });
     fireEvent.click(verifyBtn);
