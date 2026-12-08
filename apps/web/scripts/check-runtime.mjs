@@ -110,9 +110,9 @@ const ROUTES = [
   { path: '/notifications', page: 'Notifications', session: 'pharmacist' },
 ];
 
-// rgb values of the light-theme tokens in src/styles/tokens.css.
-const LIGHT = { page: 'rgb(246, 247, 249)', text: 'rgb(20, 24, 31)' };
-const DARK = { page: 'rgb(15, 18, 24)', text: 'rgb(232, 235, 240)' };
+// rgb values of the page-surface and text-primary tokens in src/styles/tokens.css.
+const LIGHT = { page: 'rgb(242, 245, 249)', text: 'rgb(15, 27, 45)' };
+const DARK = { page: 'rgb(10, 18, 32)', text: 'rgb(230, 236, 245)' };
 
 function parseArgs(argv) {
   const args = { width: 1440, height: 900 };

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveStoredSession } from '../api/client';
@@ -286,13 +286,13 @@ describe('Cold-Chain Excursions, Patient NEEDS_ATTENTION/AT_RISK & Notifications
       expect(screen.getByText('12.6°C')).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByLabelText(/Resolution action for batch batch-a1-uuid/i), {
-      target: { value: 'DISCARD' },
-    });
-    fireEvent.change(screen.getByLabelText(/Justification for batch batch-a1-uuid/i), {
-      target: { value: 'Exceeded 8C threshold' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Resolve batch/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Discard batch/i }));
+
+    const reason = await screen.findByLabelText(/Reason, recorded in the ledger/i);
+    fireEvent.change(reason, { target: { value: 'Exceeded 8C threshold' } });
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: /Discard batch/i }),
+    );
 
     await waitFor(() => {
       expect(resolveSpy).toHaveBeenCalledWith('exc-1', 'batch-a1-uuid', {

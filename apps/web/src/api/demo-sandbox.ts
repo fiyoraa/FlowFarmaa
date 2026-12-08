@@ -698,17 +698,32 @@ function buildInitialSandboxState(): SandboxState {
     },
   ];
 
-  const readings: TemperatureLog[] = [4.1, 4.4, 4.6, 4.5, 4.8, 5.1].map((temp, idx, arr) => ({
-    id: `tlog-a1-${idx}`,
-    refrigeratorId: fridgeA1Id,
-    pharmacyId: depotAId,
-    temperatureCelsius: temp,
-    minSafeCelsius: 2,
-    maxSafeCelsius: 8,
-    isOutOfRange: false,
-    recordedAt: isoHour(-(arr.length - 1 - idx)),
-    ingestedAt: isoHour(-(arr.length - 1 - idx)),
-  }));
+  // Six hours of readings for FRIDGE-A1, every 15 minutes, quietly in range.
+  // FRIDGE-A2 drifts out of range in the last hour so the cold-chain screen has
+  // a real trace to draw before anyone presses the simulation control.
+  const a1Temps = [4.1, 4.0, 4.2, 4.4, 4.3, 4.6, 4.8, 4.7, 4.5, 4.6, 4.8, 5.0, 5.1, 4.9, 4.7, 4.6, 4.7, 4.8, 4.6, 4.5, 4.4, 4.5, 4.6, 4.4];
+  const a2Temps = [3.9, 4.1, 4.0, 4.3, 4.5, 4.4, 4.6, 4.8, 5.0, 5.2, 5.6, 6.1, 6.6, 7.1, 7.4, 7.8, 8.2, 8.7, 9.1, 8.9, 9.2, 9.4, 9.1, 8.8];
+  const readings: TemperatureLog[] = [];
+  const pushSeries = (fridgeId: string, min: number, max: number, temps: number[], prefix: string) => {
+    temps.forEach((temperatureCelsius, index) => {
+      const hoursAgo = (temps.length - 1 - index) * 0.25;
+      readings.push({
+        id: `${prefix}-${index}`,
+        refrigeratorId: fridgeId,
+        pharmacyId: depotAId,
+        temperatureCelsius,
+        minSafeCelsius: min,
+        maxSafeCelsius: max,
+        isOutOfRange: temperatureCelsius < min || temperatureCelsius > max,
+        recordedAt: isoHour(-hoursAgo),
+        ingestedAt: isoHour(-hoursAgo),
+      });
+    });
+  };
+  pushSeries(fridgeA1Id, 2, 8, a1Temps, 'tlog-a1');
+  pushSeries(fridgeA2Id, 2, 8, a2Temps, 'tlog-a2');
+  // Newest first, which every reader of this list assumes.
+  readings.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
 
   const notifications: NotificationItem[] = [
     {
