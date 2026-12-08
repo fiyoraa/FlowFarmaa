@@ -18,6 +18,10 @@ import {
   plural,
   pluralOrNone,
 } from '../lib/labels';
+import {
+  ALLOWED_GRADIENT_UTILITY_SUBSTRINGS,
+  ALLOWED_SHADOW_UTILITY_SUBSTRINGS,
+} from '../lib/design-allowlist';
 import { ROUTE_TITLES } from '../lib/page-titles';
 
 /*
@@ -145,9 +149,28 @@ describe('copy and decoration rules', () => {
     expect(found, `Remove tracking-:\n${describeHits(found)}`).toHaveLength(0);
   });
 
-  it('has no gradients', () => {
-    const found = hits(/gradient/);
-    expect(found, `Flat surfaces only:\n${describeHits(found)}`).toHaveLength(0);
+  it('uses gradients only from the token allowlist', () => {
+    const allowedFiles = new Set([
+      'apps/web/src/styles/tokens.css',
+      'apps/web/tailwind.config.js',
+      'apps/web/src/lib/design-allowlist.ts',
+    ]);
+    const gradientLines = hits(/gradient/i).filter((hit) => !allowedFiles.has(hit.file));
+    const bad = gradientLines.filter((hit) => {
+      if (hit.file === 'apps/web/src/index.css' && /hatch-danger|repeating-linear-gradient/.test(hit.text)) {
+        return false;
+      }
+      return !ALLOWED_GRADIENT_UTILITY_SUBSTRINGS.some((token) => hit.text.includes(token));
+    });
+    expect(
+      bad,
+      `Allowed gradient utilities:\n${ALLOWED_GRADIENT_UTILITY_SUBSTRINGS.join('\n')}\n\nOff-list:\n${describeHits(bad)}`,
+    ).toHaveLength(0);
+  });
+
+  it('prints the gradient and shadow allowlists', () => {
+    expect(ALLOWED_GRADIENT_UTILITY_SUBSTRINGS.length).toBeGreaterThan(0);
+    expect(ALLOWED_SHADOW_UTILITY_SUBSTRINGS.length).toBeGreaterThan(0);
   });
 
   it('has no emoji', () => {

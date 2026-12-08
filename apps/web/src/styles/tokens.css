@@ -1,69 +1,119 @@
 /*
- * FlowFarmaa design tokens.
+ * FlowFarmaa design tokens (DESIGN.md version 2).
  *
- * This is the only file in src (besides src/lib/chart-theme.ts) allowed to hold a
- * literal colour. Components read these through the Tailwind semantic names in
- * tailwind.config.js. Values and contrast figures are documented in
- * docs/design-system.md section 3, and every pair is asserted in
+ * Literal colours live only here and in src/lib/chart-theme.ts.
+ * Contrast pairs are documented in docs/design-system.md and asserted in
  * src/__tests__/contrast.test.ts.
  */
 
 :root {
-  --surface-page: #f6f7f9;
+  --ink: #0e1b33;
+  --ink-deep: #0b1629;
+
+  --surface-page: #f2f5f9;
   --surface-panel: #ffffff;
-  --surface-subtle: #eef0f4;
+  --surface-subtle: #e9eef5;
+  --surface-raised: #ffffff;
 
-  --border: #d9dde5;
-  --border-strong: #7a8496;
+  --border: #dce3ec;
+  --border-strong: #757f94;
 
-  --text-primary: #14181f;
-  --text-secondary: #4a5362;
-  --text-tertiary: #656d7b;
+  --text-primary: #0f1b2d;
+  --text-secondary: #46536a;
+  --text-tertiary: #5b687e;
 
-  --accent: #1f4fd8;
-  --accent-hover: #1a43b8;
-  --accent-subtle: #e8eefd;
+  --action: #2152e0;
+  --action-hover: #1b44bd;
+  --action-subtle: #e6edfd;
+  --action-contrast: #ffffff;
+
+  --ice: #0a9dbf;
+  --ice-subtle: #ddf4fa;
+
+  --ok: #167a4d;
+  --ok-subtle: #e3f5eb;
+
+  --warn: #8a5300;
+  --warn-subtle: #fff1d0;
+
+  --danger: #b3261e;
+  --danger-subtle: #fde9e7;
+  --danger-contrast: #ffffff;
+
+  /* Aliases: legacy Tailwind `accent-*` utilities map to action. */
+  --accent: #2152e0;
+  --accent-hover: #1b44bd;
+  --accent-subtle: #e6edfd;
   --accent-contrast: #ffffff;
 
-  --ok: #1e7b4f;
-  --ok-subtle: #e6f4ec;
+  --shadow-rest: 0 1px 0 rgb(14 27 51 / 0.04), 0 1px 2px rgb(14 27 51 / 0.06);
+  --shadow-raised: 0 1px 2px rgb(14 27 51 / 0.06), 0 6px 16px -4px rgb(14 27 51 / 0.12);
+  --shadow-overlay: 0 2px 6px rgb(14 27 51 / 0.08), 0 16px 40px -8px rgb(14 27 51 / 0.24);
+  --panel-highlight: inset 0 1px 0 rgb(255 255 255 / 0.7);
 
-  --warn: #8a5a00;
-  --warn-subtle: #fff3d6;
+  --gradient-sidebar: linear-gradient(180deg, #0e1b33 0%, #0b1629 100%);
+  --gradient-page: linear-gradient(180deg, #f2f5f9 0%, #eef2f8 100%);
+  --gradient-action: linear-gradient(180deg, #2257e8 0%, #2152e0 100%);
+  --gradient-ice-fill: linear-gradient(180deg, rgb(10 157 191 / 0.28) 0%, rgb(10 157 191 / 0) 100%);
 
-  --danger: #b42318;
-  --danger-subtle: #fdecea;
-  --danger-contrast: #ffffff;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --dur-chart: 600ms;
 
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --surface-page: #0f1218;
-  --surface-panel: #171b23;
-  --surface-subtle: #1e232d;
+  --ink: #070d18;
+  --ink-deep: #050a14;
 
-  --border: #2a303c;
-  --border-strong: #626d82;
+  --surface-page: #0a1220;
+  --surface-panel: #101b2e;
+  --surface-subtle: #1a2a44;
+  --surface-raised: #15233a;
 
-  --text-primary: #e8ebf0;
-  --text-secondary: #aab2c0;
-  --text-tertiary: #8791a1;
+  --border: #243552;
+  --border-strong: #6a7d9d;
 
-  --accent: #8aa6ff;
-  --accent-hover: #a8beff;
-  --accent-subtle: #1b2742;
-  --accent-contrast: #0f1218;
+  --text-primary: #e6ecf5;
+  --text-secondary: #a9b6cb;
+  --text-tertiary: #8392aa;
 
-  --ok: #5cc796;
-  --ok-subtle: #12301f;
+  --action: #7fa2ff;
+  --action-hover: #a8beff;
+  --action-subtle: #1b2d4d;
+  --action-contrast: #070d18;
 
-  --warn: #f2b84b;
-  --warn-subtle: #33240a;
+  --ice: #3cc8e8;
+  --ice-subtle: #10303b;
 
-  --danger: #ff8a7a;
+  --ok: #4fcb8e;
+  --ok-subtle: #0f2d22;
+
+  --warn: #f0b94a;
+  --warn-subtle: #35290d;
+
+  --danger: #ff8b7e;
   --danger-subtle: #3a1512;
-  --danger-contrast: #0f1218;
+  --danger-contrast: #070d18;
+
+  --accent: #7fa2ff;
+  --accent-hover: #a8beff;
+  --accent-subtle: #1b2d4d;
+  --accent-contrast: #070d18;
+
+  --shadow-rest: 0 1px 0 rgb(0 0 0 / 0.2), 0 1px 2px rgb(0 0 0 / 0.24);
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.2), 0 6px 16px -4px rgb(0 0 0 / 0.35);
+  --shadow-overlay: 0 2px 6px rgb(0 0 0 / 0.35), 0 16px 40px -8px rgb(0 0 0 / 0.5);
+  --panel-highlight: inset 0 1px 0 rgb(255 255 255 / 0.04);
+
+  --gradient-sidebar: linear-gradient(180deg, #070d18 0%, #050a14 100%);
+  --gradient-page: linear-gradient(180deg, #0a1220 0%, #080f1a 100%);
+  --gradient-action: linear-gradient(180deg, #8aaaff 0%, #7fa2ff 100%);
+  --gradient-ice-fill: linear-gradient(180deg, rgb(60 200 232 / 0.28) 0%, rgb(60 200 232 / 0) 100%);
 
   color-scheme: dark;
 }

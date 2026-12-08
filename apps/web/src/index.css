@@ -1,6 +1,8 @@
 @import '@fontsource/ibm-plex-sans/latin-400.css';
 @import '@fontsource/ibm-plex-sans/latin-600.css';
+@import '@fontsource/ibm-plex-sans-condensed/latin-600.css';
 @import '@fontsource/ibm-plex-mono/latin-400.css';
+@import '@fontsource/ibm-plex-mono/latin-500.css';
 @import '@fontsource/ibm-plex-mono/latin-600.css';
 
 @import './styles/tokens.css';
@@ -15,13 +17,14 @@
   }
 
   body {
-    @apply bg-surface-page font-sans text-body text-primary antialiased;
+    @apply bg-page-gradient font-sans text-body text-primary antialiased;
+    background-color: var(--surface-page);
   }
 
   :focus-visible {
     outline-width: 2px;
     outline-style: solid;
-    outline-color: var(--accent);
+    outline-color: var(--action);
     outline-offset: 2px;
   }
 
@@ -37,6 +40,88 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .panel-surface {
+    @apply rounded-panel border border-border bg-surface-panel shadow-rest;
+    box-shadow: var(--shadow-rest), var(--panel-highlight);
+  }
+
+  .hatch-danger {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      transparent,
+      transparent 4px,
+      rgb(179 38 30 / 0.22) 4px,
+      rgb(179 38 30 / 0.22) 6px
+    );
+  }
+
+  .pressable {
+    @apply transition-transform duration-fast ease-out-token active:scale-[0.98];
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .pressable {
+      transform: none !important;
+    }
+  }
+
+  .route-enter {
+    animation: route-fade var(--dur-slow) var(--ease-out) both;
+  }
+
+  @keyframes route-fade {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .route-enter {
+      animation: none;
+    }
+  }
+
+  .stagger-reveal > * {
+    animation: stagger-in var(--dur-base) var(--ease-out) both;
+  }
+
+  .stagger-reveal > *:nth-child(1) {
+    animation-delay: 0ms;
+  }
+  .stagger-reveal > *:nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .stagger-reveal > *:nth-child(3) {
+    animation-delay: 80ms;
+  }
+  .stagger-reveal > *:nth-child(4) {
+    animation-delay: 120ms;
+  }
+
+  @keyframes stagger-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .stagger-reveal > * {
+      animation: none !important;
     }
   }
 }
