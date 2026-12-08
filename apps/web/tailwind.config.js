@@ -13,6 +13,10 @@ export default {
         ink: {
           DEFAULT: 'var(--ink)',
           deep: 'var(--ink-deep)',
+          text: 'var(--ink-text)',
+          muted: 'var(--ink-muted)',
+          active: 'var(--ink-active)',
+          line: 'var(--ink-line)',
         },
         surface: {
           page: 'var(--surface-page)',
@@ -54,9 +58,18 @@ export default {
         warn: 'var(--warn)',
         danger: 'var(--danger)',
         ice: 'var(--ice)',
+        'ink-text': 'var(--ink-text)',
+        'ink-muted': 'var(--ink-muted)',
+      },
+      backgroundColor: {
+        border: {
+          DEFAULT: 'var(--border)',
+          strong: 'var(--border-strong)',
+        },
       },
       borderColor: {
         DEFAULT: 'var(--border)',
+        transparent: 'transparent',
         border: {
           DEFAULT: 'var(--border)',
           strong: 'var(--border-strong)',
@@ -64,6 +77,22 @@ export default {
       },
       divideColor: {
         DEFAULT: 'var(--border)',
+      },
+      stroke: {
+        ice: 'var(--ice)',
+        ink: 'var(--ink)',
+        danger: 'var(--danger)',
+        warn: 'var(--warn)',
+        ok: 'var(--ok)',
+        subtle: 'var(--text-tertiary)',
+      },
+      fill: {
+        ice: 'var(--ice)',
+        ink: 'var(--ink)',
+        danger: 'var(--danger)',
+        warn: 'var(--warn)',
+        ok: 'var(--ok)',
+        subtle: 'var(--text-tertiary)',
       },
       outlineColor: {
         action: 'var(--action)',
@@ -98,10 +127,11 @@ export default {
         overlay: 'var(--shadow-overlay)',
       },
       transitionTimingFunction: {
-        'ease-out-token': 'var(--ease-out)',
-        'ease-in-out-token': 'var(--ease-in-out)',
+        'out-token': 'var(--ease-out)',
+        'in-out-token': 'var(--ease-in-out)',
       },
       transitionDuration: {
+        150: '150ms',
         fast: 'var(--dur-fast)',
         base: 'var(--dur-base)',
         slow: 'var(--dur-slow)',
@@ -112,6 +142,23 @@ export default {
         'sidebar-gradient': 'var(--gradient-sidebar)',
         'action-gradient': 'var(--gradient-action)',
         'ice-fill': 'var(--gradient-ice-fill)',
+      },
+      spacing: {
+        1: '4px',
+        2: '8px',
+        3: '12px',
+        4: '16px',
+        5: '20px',
+        6: '24px',
+        8: '32px',
+        12: '48px',
+        16: '64px',
+      },
+      transitionDelay: {
+        40: '40ms',
+        80: '80ms',
+        120: '120ms',
+        160: '160ms',
       },
     },
   },

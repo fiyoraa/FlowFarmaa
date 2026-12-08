@@ -11,8 +11,9 @@ export interface FilterChipProps {
 }
 
 /**
- * A labelled count that is also the filter. Chips carry no status background:
- * the dot is the only hue, and the count and label carry the meaning.
+ * A labelled count that is also the filter. Filter chips are pills per
+ * DESIGN.md section 5.4. Chips carry no status background: the dot is the only
+ * hue, and the count and label carry the meaning.
  */
 export function FilterChip({ label, count, selected = false, onClick, dot }: FilterChipProps) {
   return (
@@ -21,19 +22,17 @@ export function FilterChip({ label, count, selected = false, onClick, dot }: Fil
       onClick={onClick}
       aria-pressed={selected}
       className={[
-        'inline-flex h-8 items-center gap-2 rounded-control px-3 text-body transition-colors duration-150 ease-out',
+        'inline-flex h-8 items-center gap-2 rounded-full border px-3 text-body',
+        'transition-colors duration-fast ease-out-token',
         selected
-          ? 'bg-accent-subtle text-accent outline outline-1 outline-accent'
-          : 'border border-border bg-surface-panel text-secondary hover:bg-surface-subtle',
+          ? 'border-action bg-action-subtle font-medium text-action'
+          : 'border-border bg-surface-panel text-secondary hover:bg-surface-subtle',
       ].join(' ')}
     >
       {dot ? (
         <span
           aria-hidden="true"
-          className={[
-            'h-1.5 w-1.5 rounded-full',
-            dot === 'danger' ? 'bg-danger' : 'bg-warn',
-          ].join(' ')}
+          className={['h-1.5 w-1.5 rounded-full', dot === 'danger' ? 'bg-danger' : 'bg-warn'].join(' ')}
         />
       ) : null}
       <span>{label}</span>

@@ -19,6 +19,7 @@
   body {
     @apply bg-page-gradient font-sans text-body text-primary antialiased;
     background-color: var(--surface-page);
+    min-height: 100vh;
   }
 
   :focus-visible {
@@ -29,6 +30,12 @@
   }
 
   .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Figures and page titles use the condensed face: the instrument look. */
+  .font-figure {
+    font-family: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
     font-variant-numeric: tabular-nums;
   }
 
@@ -45,18 +52,30 @@
 }
 
 @layer components {
+  /* Depth system: border, tinted shadow, and a faint top highlight. */
   .panel-surface {
-    @apply rounded-panel border border-border bg-surface-panel shadow-rest;
+    @apply rounded-panel border border-border bg-surface-panel;
     box-shadow: var(--shadow-rest), var(--panel-highlight);
   }
 
+  .panel-raised {
+    @apply rounded-panel border border-border bg-surface-panel;
+    box-shadow: var(--shadow-raised), var(--panel-highlight);
+  }
+
+  .overlay-surface {
+    @apply rounded-dialog border border-border bg-surface-panel;
+    box-shadow: var(--shadow-overlay);
+  }
+
+  /* The diagonal hatch marks out-of-range regions so meaning never rests on colour. */
   .hatch-danger {
     background-image: repeating-linear-gradient(
       -45deg,
       transparent,
       transparent 4px,
-      rgb(179 38 30 / 0.22) 4px,
-      rgb(179 38 30 / 0.22) 6px
+      var(--hatch-danger-line) 4px,
+      var(--hatch-danger-line) 6px
     );
   }
 
@@ -70,6 +89,7 @@
     }
   }
 
+  /* Route change: a short fade and slight rise, once per navigation. */
   .route-enter {
     animation: route-fade var(--dur-slow) var(--ease-out) both;
   }
@@ -91,6 +111,7 @@
     }
   }
 
+  /* First data load: panels arrive in order, never more than 200 ms in total. */
   .stagger-reveal > * {
     animation: stagger-in var(--dur-base) var(--ease-out) both;
   }
@@ -106,6 +127,9 @@
   }
   .stagger-reveal > *:nth-child(4) {
     animation-delay: 120ms;
+  }
+  .stagger-reveal > *:nth-child(5) {
+    animation-delay: 160ms;
   }
 
   @keyframes stagger-in {
@@ -123,5 +147,114 @@
     .stagger-reveal > * {
       animation: none !important;
     }
+  }
+
+  /* A row that changed after a refresh is briefly marked, then settles. */
+  .row-changed {
+    animation: row-highlight 1200ms var(--ease-out) both;
+  }
+
+  @keyframes row-highlight {
+    0% {
+      background-color: var(--action-subtle);
+    }
+    100% {
+      background-color: transparent;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .row-changed {
+      animation: none !important;
+    }
+  }
+
+  /* The live indicator pulses softly, and only where readings are live. */
+  .live-pulse {
+    animation: live-pulse 2400ms var(--ease-in-out) infinite;
+  }
+
+  @keyframes live-pulse {
+    0%,
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.45;
+      transform: scale(0.82);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .live-pulse {
+      animation: none !important;
+    }
+  }
+
+  /* The thermal marker and meters move when a value changes, not in a loop. */
+  .meter-fill {
+    transition: width var(--dur-slow) var(--ease-out);
+  }
+
+  .marker-move {
+    transition: inset-inline-start var(--dur-slow) var(--ease-out);
+  }
+
+  /* Skeleton shimmer, first load only, disabled under reduced motion. */
+  .skeleton-shimmer {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .skeleton-shimmer::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background-image: var(--shimmer-sheen);
+    animation: shimmer 1600ms linear infinite;
+  }
+
+  @keyframes shimmer {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(100%);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .skeleton-shimmer::after {
+      animation: none !important;
+      display: none;
+    }
+  }
+
+  /* Overlays rise into place rather than appear. */
+  .overlay-enter {
+    animation: overlay-in var(--dur-slow) var(--ease-out) both;
+  }
+
+  @keyframes overlay-in {
+    from {
+      opacity: 0;
+      transform: translateY(8px) scale(0.99);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .overlay-enter {
+      animation: none;
+    }
+  }
+
+  /* A progress track fills toward its target, never past it. */
+  .meter-track {
+    background-color: var(--surface-subtle);
   }
 }

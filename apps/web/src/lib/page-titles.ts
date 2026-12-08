@@ -35,6 +35,7 @@ export const ROUTE_TITLES: RouteTitleRule[] = [
   { pattern: '/doctor', title: 'My prescriptions' },
   { pattern: '/doctor/new', title: 'New prescription' },
   { pattern: '/notifications', title: 'Notifications' },
+  { pattern: '/dev/components', title: 'Component gallery' },
 ];
 
 function matches(pattern: string, pathname: string): boolean {

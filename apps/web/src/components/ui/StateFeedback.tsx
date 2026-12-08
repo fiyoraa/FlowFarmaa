@@ -1,5 +1,4 @@
 import { Check, Loader2 } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { getFriendlyErrorMessage } from '../../api/error-messages';
 import { InlineBanner } from './InlineBanner';
 import { Skeleton } from './Skeleton';
@@ -12,28 +11,6 @@ export function LoadingState({ label = 'Loading records' }: { label?: string }) 
         {label}
       </span>
       <Skeleton count={4} />
-    </div>
-  );
-}
-
-/**
- * One sentence about what is missing and when it will appear, plus at most one
- * action. Centred, no illustration.
- */
-export function EmptyState({
-  title,
-  description,
-  action,
-}: {
-  title: string;
-  description: string;
-  action?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col items-center gap-2 rounded-panel border border-border bg-surface-panel px-6 py-8 text-center">
-      <h3 className="text-emphasis text-primary">{title}</h3>
-      <p className="max-w-md text-body text-secondary">{description}</p>
-      {action ? <div className="mt-2">{action}</div> : null}
     </div>
   );
 }
@@ -64,8 +41,8 @@ export function ErrorAlert({ error, onRetry }: { error: unknown; onRetry?: () =>
 
 /**
  * Confirms what happened using the action's own verb: "Prescription verified".
- * A banner is used rather than a transient toast while screens are being
- * rebuilt, so the confirmation stays readable for a slow reader.
+ * A banner is used rather than a transient toast so the confirmation stays
+ * readable for a slow reader; the app shell also raises a toast for actions.
  */
 export function SuccessBanner({
   message,
@@ -97,3 +74,7 @@ export function SuccessBanner({
     </div>
   );
 }
+
+/** Re-export so screens that only import from StateFeedback keep working. */
+export { EmptyState, EmptyStateArt } from './EmptyState';
+

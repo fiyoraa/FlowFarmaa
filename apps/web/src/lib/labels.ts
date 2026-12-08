@@ -66,6 +66,13 @@ export const INTERACTION_SEVERITY: Record<InteractionSeverity, EnumLabel> = {
   MAJOR: { label: 'Major', family: 'danger' },
 };
 
+/** The severity word alone, for a sentence that already names the check. */
+export function SEVERITY_LABEL(severity: AllergySeverity | InteractionSeverity): string {
+  if (severity === 'MILD' || severity === 'SEVERE') return ALLERGY_SEVERITY[severity].label;
+  if (severity === 'MINOR' || severity === 'MAJOR') return INTERACTION_SEVERITY[severity].label;
+  return 'Moderate';
+}
+
 export const LEDGER_MOVEMENT: Record<LedgerMovementType, EnumLabel> = {
   RECEIVE: { label: 'Received', family: 'neutral' },
   RESERVE: { label: 'Reserved', family: 'neutral' },

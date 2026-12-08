@@ -1,9 +1,12 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 
 /*
- * The page header in the app shell. The title matches the navigation label
- * exactly, the subtitle says what the page covers, and a "Updated 14:02" stamp
- * replaces any sentence about polling.
+ * Page header pieces.
+ *
+ * The h1 is rendered once, in the app shell top bar, so a screen never has two
+ * top-level headings. `PageHeader` stays as a standalone header for the tests
+ * and for any screen that renders outside the shell. The demo bar is the slim
+ * dismissible strip described in DESIGN.md section 6.1.
  */
 
 export interface PageHeaderProps {
@@ -11,8 +14,8 @@ export interface PageHeaderProps {
   subtitle?: string;
   /** Shown on auto-refreshing screens. Pass a preformatted time such as "14:02". */
   updatedAt?: string;
-  /** The one action for this view, placed where the eye ends up. */
-  actions?: ReactNode;
+  /** The one action for this view. */
+  actions?: React.ReactNode;
 }
 
 export function PageHeader({ title, subtitle, updatedAt, actions }: PageHeaderProps) {
@@ -54,10 +57,10 @@ export function DemoBar() {
 
   return (
     <div className="flex h-8 items-center justify-between gap-3 border-b border-border bg-surface-subtle px-4 text-caption text-secondary sm:px-6">
-      <p>Demo mode. All data is fictional and stays in your browser.</p>
+      <p className="truncate">Demo mode. All data is fictional and stays in your browser.</p>
       <button
         type="button"
-        className="rounded-control px-2 py-1 text-caption font-medium text-secondary hover:bg-surface-page"
+        className="shrink-0 rounded-control px-2 py-1 text-caption font-medium text-secondary hover:bg-surface-page"
         aria-label="Dismiss the demo notice"
         onClick={() => {
           setDismissed(true);

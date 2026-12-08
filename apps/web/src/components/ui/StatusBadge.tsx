@@ -30,6 +30,8 @@ export interface StatusBadgeProps {
   children: ReactNode;
   /** Status is never colour alone, so the default includes a shape. */
   showIcon?: boolean;
+  /** An out-of-range condition can carry the hatch edge beside the label. */
+  hatch?: boolean;
   className?: string;
 }
 
@@ -38,6 +40,7 @@ export function StatusBadge({
   family = 'neutral',
   children,
   showIcon = true,
+  hatch = false,
   className = '',
 }: StatusBadgeProps) {
   const icon = showIcon ? FAMILY_ICONS[family] : null;
@@ -45,11 +48,12 @@ export function StatusBadge({
   return (
     <span
       className={[
-        'inline-flex h-6 items-center gap-1 rounded-control px-3 text-caption font-medium',
+        'inline-flex h-6 items-center gap-1 overflow-hidden rounded-badge pl-2 pr-2 text-caption font-medium',
         FAMILY_CLASSES[family],
         className,
       ].join(' ')}
     >
+      {hatch ? <span aria-hidden="true" className="hatch-danger -ml-2 h-6 w-1.5 shrink-0" /> : null}
       {icon}
       {children}
     </span>
@@ -68,7 +72,7 @@ export function AttentionBadge({ label, severity = 'danger' }: AttentionBadgePro
   return (
     <span
       className={[
-        'inline-flex h-6 items-center gap-1 rounded-control px-2 text-caption font-medium',
+        'inline-flex h-6 items-center gap-1 rounded-badge px-2 text-caption font-medium',
         severity === 'danger' ? 'bg-danger-subtle text-danger' : 'bg-warn-subtle text-warn',
       ].join(' ')}
     >
@@ -77,14 +81,6 @@ export function AttentionBadge({ label, severity = 'danger' }: AttentionBadgePro
     </span>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Severity                                                                    */
-/* -------------------------------------------------------------------------- */
-
-/* -------------------------------------------------------------------------- */
-/* Enum badges                                                                 */
-/* -------------------------------------------------------------------------- */
 
 export function SeverityBadge({ severity }: { severity: AllergySeverity | InteractionSeverity }) {
   const entry =

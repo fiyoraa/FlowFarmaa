@@ -12,7 +12,8 @@
     "test": "vitest run",
     "check:classes": "node scripts/audit-utility-classes.mjs",
     "check:overflow": "node scripts/check-overflow.mjs",
-    "check:runtime": "node scripts/check-runtime.mjs"
+    "check:runtime": "node scripts/check-runtime.mjs",
+    "bundle:size": "node scripts/bundle-size.mjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.2",

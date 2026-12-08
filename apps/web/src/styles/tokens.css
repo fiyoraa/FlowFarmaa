@@ -9,6 +9,10 @@
 :root {
   --ink: #0e1b33;
   --ink-deep: #0b1629;
+  --ink-text: #e7eef9;
+  --ink-muted: #a9b8d0;
+  --ink-active: #1d3054;
+  --ink-line: #263857;
 
   --surface-page: #f2f5f9;
   --surface-panel: #ffffff;
@@ -40,6 +44,10 @@
   --danger-subtle: #fde9e7;
   --danger-contrast: #ffffff;
 
+  /* Scrim sits under overlays; the hatch line marks out-of-range regions. */
+  --scrim: rgb(7 13 24 / 0.55);
+  --hatch-danger-line: rgb(179 38 30 / 0.22);
+
   /* Aliases: legacy Tailwind `accent-*` utilities map to action. */
   --accent: #2152e0;
   --accent-hover: #1b44bd;
@@ -55,6 +63,7 @@
   --gradient-page: linear-gradient(180deg, #f2f5f9 0%, #eef2f8 100%);
   --gradient-action: linear-gradient(180deg, #2257e8 0%, #2152e0 100%);
   --gradient-ice-fill: linear-gradient(180deg, rgb(10 157 191 / 0.28) 0%, rgb(10 157 191 / 0) 100%);
+  --shimmer-sheen: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.7) 50%, transparent 100%);
 
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
@@ -69,6 +78,10 @@
 [data-theme='dark'] {
   --ink: #070d18;
   --ink-deep: #050a14;
+  --ink-text: #e6ecf5;
+  --ink-muted: #93a3bd;
+  --ink-active: #16294a;
+  --ink-line: #20334f;
 
   --surface-page: #0a1220;
   --surface-panel: #101b2e;
@@ -100,6 +113,9 @@
   --danger-subtle: #3a1512;
   --danger-contrast: #070d18;
 
+  --scrim: rgb(0 0 0 / 0.62);
+  --hatch-danger-line: rgb(255 139 126 / 0.32);
+
   --accent: #7fa2ff;
   --accent-hover: #a8beff;
   --accent-subtle: #1b2d4d;
@@ -114,6 +130,7 @@
   --gradient-page: linear-gradient(180deg, #0a1220 0%, #080f1a 100%);
   --gradient-action: linear-gradient(180deg, #8aaaff 0%, #7fa2ff 100%);
   --gradient-ice-fill: linear-gradient(180deg, rgb(60 200 232 / 0.28) 0%, rgb(60 200 232 / 0) 100%);
+  --shimmer-sheen: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.06) 50%, transparent 100%);
 
   color-scheme: dark;
 }

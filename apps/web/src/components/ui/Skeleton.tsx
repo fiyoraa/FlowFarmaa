@@ -2,9 +2,12 @@
 export function Skeleton({
   className = '',
   count = 1,
+  shimmer = true,
 }: {
   className?: string;
   count?: number;
+  /** Off inside a table body where a sheen would read as movement. */
+  shimmer?: boolean;
 }) {
   return (
     <div aria-hidden="true" className="flex flex-col gap-2">
@@ -12,7 +15,8 @@ export function Skeleton({
         <div
           key={index}
           className={[
-            'h-4 rounded-control bg-surface-subtle motion-safe:animate-pulse',
+            'h-4 rounded-control bg-surface-subtle',
+            shimmer ? 'skeleton-shimmer' : '',
             className,
           ].join(' ')}
         />

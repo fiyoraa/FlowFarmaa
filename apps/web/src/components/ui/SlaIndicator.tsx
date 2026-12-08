@@ -1,53 +1,14 @@
-import { CircleAlert, TriangleAlert } from 'lucide-react';
-import { slaStateFor } from '../../lib/sla';
+import { SlaMeter, type SlaMeterProps } from './SlaMeter';
 
-export interface SlaIndicatorProps {
-  elapsedMinutes: number;
-  targetMinutes: number;
-  /** Defaults to 80 percent of target, per docs/design-system.md section 6. */
-  nearThresholdRatio?: number;
-  className?: string;
-}
+export type SlaIndicatorProps = SlaMeterProps;
 
 /**
  * Elapsed time against target, stated in text: "72 min, 42 over target".
- * Over target is never colour alone: the line carries a danger icon, and the
- * row gets a left border from rowToneClassForSla in src/lib/sla.ts.
+ *
+ * Kept as the historic name used by the pharmacist screens; it now renders the
+ * SLA meter from DESIGN.md section 4.4 so the bar, the tick, and the text can
+ * never disagree.
  */
-export function SlaIndicator({
-  elapsedMinutes,
-  targetMinutes,
-  nearThresholdRatio = 0.8,
-  className = '',
-}: SlaIndicatorProps) {
-  const state = slaStateFor(elapsedMinutes, targetMinutes, nearThresholdRatio);
-  const difference = targetMinutes - elapsedMinutes;
-
-  if (state === 'over') {
-    return (
-      <span
-        className={['inline-flex items-center gap-1 tabular-nums text-danger', className].join(' ')}
-      >
-        <CircleAlert aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-        {elapsedMinutes} min, {Math.abs(difference)} over target
-      </span>
-    );
-  }
-
-  if (state === 'near') {
-    return (
-      <span
-        className={['inline-flex items-center gap-1 tabular-nums text-warn', className].join(' ')}
-      >
-        <TriangleAlert aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
-        {elapsedMinutes} min, {difference} min left
-      </span>
-    );
-  }
-
-  return (
-    <span className={['tabular-nums text-secondary', className].join(' ')}>
-      {elapsedMinutes} min, {difference} min to spare
-    </span>
-  );
+export function SlaIndicator(props: SlaIndicatorProps) {
+  return <SlaMeter {...props} />;
 }
