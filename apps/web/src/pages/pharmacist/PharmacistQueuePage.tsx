@@ -1,18 +1,29 @@
 import { useQuery } from '@tanstack/react-query';
-import { CircleAlert, ShieldAlert, ThermometerSnowflake } from 'lucide-react';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import {
+  CircleAlert,
+  Command,
+  ThermometerSnowflake,
+  ShieldAlert,
+  X,
+} from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import { prescriptionsApi } from '../../api/endpoints';
 import type { PrescriptionDetail, PrescriptionStatus } from '../../api/types';
 import { AppShell } from '../../components/layout/AppShell';
-import { Button } from '../../components/ui/Button';
 import { FilterChip, FilterChipRow } from '../../components/ui/FilterChip';
-import { SlaIndicator } from '../../components/ui/SlaIndicator';
+import { DepotPulse } from '../../components/ui/DepotPulse';
+import { Drawer } from '../../components/ui/Drawer';
+import { SlaMeter } from '../../components/ui/SlaMeter';
 import { StageEmpty, StageHeader } from '../../components/ui/StageHeader';
 import { EmptyState, ErrorAlert, LoadingState } from '../../components/ui/StateFeedback';
-import { AttentionBadge, StatusBadge } from '../../components/ui/StatusBadge';
+import { AttentionBadge } from '../../components/ui/StatusBadge';
 import { PRESCRIPTION_STATUS, PRESCRIPTION_STAGES, plural } from '../../lib/labels';
 import { formatClock } from '../../lib/format';
+import { useDepotStatus } from '../../lib/use-depot-status';
+import { useKeyboardShortcut } from '../../lib/use-keyboard-shortcut';
+import { useRowChangeHighlight } from '../../lib/motion';
+import { PrescriptionDetailPanel } from './PrescriptionDetailPanel';
+import { ShortcutHelp } from './ShortcutHelp';
 
 type RiskFilter = '' | 'attention' | 'over' | 'controlled' | 'cold';
 
@@ -52,72 +63,87 @@ function buildRow(rx: PrescriptionDetail): QueueRow {
     overTarget: elapsedMinutes > targetMinutes,
     nearTarget: elapsedMinutes >= targetMinutes * 0.8 && elapsedMinutes <= targetMinutes,
     hasControlled: rx.items.some((item) => item.isControlled),
-    // The item summary does not carry cold-chain handling. The filter stays in
-    // the row model so the queue can show it the day the API adds the field,
-    // and until then the row never claims a cold-chain flag it cannot see.
+    // The item summary does not carry cold-chain handling. The row never claims
+    // a cold-chain flag it cannot see; the field is ready for when the API adds it.
     hasColdChain: false,
   };
 }
 
-function QueueRowView({ row }: { row: QueueRow }) {
+function QueueRowView({
+  row,
+  selected,
+  onSelect,
+  rowRef,
+}: {
+  row: QueueRow;
+  selected: boolean;
+  onSelect: () => void;
+  rowRef?: (el: HTMLDivElement | null) => void;
+}) {
   const { rx } = row;
+  const changed = useRowChangeHighlight(rx.status);
   const drugSummary = rx.items.map((item) => item.drugName || 'Medication').join(', ');
+  const action = STAGE_ACTION[rx.status];
 
   return (
-    <li
-      className={[
-        'border-b border-border last:border-b-0',
-        row.overTarget ? 'border-l-[3px] border-l-danger' : 'border-l-[3px] border-l-transparent',
-      ].join(' ')}
-    >
-      <Link
-        to={`/pharmacist/prescriptions/${rx.id}`}
-        className="flex min-h-[56px] flex-wrap items-center gap-x-4 gap-y-1 px-3 py-3 hover:bg-surface-subtle"
+    <li>
+      <div
+        ref={rowRef}
+        data-row-id={rx.id}
+        onClick={onSelect}
+        className={[
+          'relative cursor-pointer border-b border-border px-3 py-3 outline-offset-[-2px] transition-colors duration-fast ease-out-token',
+          selected ? 'bg-action-subtle' : 'hover:bg-surface-subtle',
+          changed ? 'row-changed' : '',
+        ].join(' ')}
       >
-        <span className="flex w-full min-w-0 items-center justify-between gap-3 sm:w-auto sm:flex-1">
-          <span className="min-w-0">
-            <span className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-body font-semibold text-primary">
-                {rx.prescriptionNumber}
-              </span>
-              {rx.status === 'NEEDS_ATTENTION' ? (
-                <StatusBadge family="danger">Needs attention</StatusBadge>
-              ) : null}
-            </span>
-            <span className="mt-1 block truncate text-body text-primary">
-              {rx.patientName || 'Outpatient'}
-              {rx.patientMrn ? (
-                <span className="ml-2 font-mono text-caption text-tertiary">{rx.patientMrn}</span>
-              ) : null}
-            </span>
-            <span className="mt-1 block truncate text-caption text-secondary">
-              {plural(rx.items.length, 'drug')}. {drugSummary}
-              {rx.isCompounded ? '. Compounded (racikan)' : ''}
-            </span>
-          </span>
-        </span>
+        {/* Over-target marker: a 3 px red edge, plus the text inside. */}
+        {row.overTarget ? (
+          <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-danger" />
+        ) : selected ? (
+          <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-action" />
+        ) : null}
 
-        <span className="flex shrink-0 flex-wrap items-center gap-2">
-          {row.hasControlled ? <AttentionBadge label="Controlled" severity="warn" /> : null}
-          {row.hasColdChain ? <AttentionBadge label="Cold chain" severity="warn" /> : null}
-          {row.overTarget ? <AttentionBadge label="Over target" severity="danger" /> : null}
-        </span>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pl-1">
+          <span className="font-mono text-caption font-semibold text-primary">{rx.prescriptionNumber}</span>
+          <span className="text-caption text-tertiary">{action}</span>
+        </div>
+        <p className="mt-0.5 truncate pl-1 text-body text-primary" title={rx.patientName ?? undefined}>
+          {rx.patientName || 'Outpatient'}
+        </p>
+        <p className="truncate pl-1 font-mono text-caption text-tertiary">
+          {rx.patientMrn ?? 'MRN not recorded'}
+        </p>
 
-        <span className="flex shrink-0 items-center gap-3">
-          <SlaIndicator
-            elapsedMinutes={row.elapsedMinutes}
-            targetMinutes={row.targetMinutes}
-            className="text-caption"
-          />
-          <span className="text-caption font-medium text-accent">{STAGE_ACTION[rx.status]}</span>
-        </span>
-      </Link>
+        <p className="mt-1 truncate pl-1 text-caption text-secondary">
+          {plural(rx.items.length, 'drug')}. {drugSummary}
+        </p>
+
+        {row.hasControlled || rx.status === 'NEEDS_ATTENTION' ? (
+          <div className="mt-1.5 flex flex-wrap gap-1 pl-1">
+            {row.hasControlled ? <AttentionBadge label="Controlled" severity="warn" /> : null}
+            {rx.status === 'NEEDS_ATTENTION' ? (
+              <AttentionBadge label="Needs attention" severity="danger" />
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className="mt-2 pl-1">
+          <SlaMeter elapsedMinutes={row.elapsedMinutes} targetMinutes={row.targetMinutes} />
+        </div>
+      </div>
     </li>
   );
 }
 
 export function PharmacistQueuePage() {
   const [risk, setRisk] = useState<RiskFilter>('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const rowRefs = useRef(new Map<string, HTMLDivElement>());
+
+  const depot = useDepotStatus(true);
 
   const queueQuery = useQuery({
     queryKey: ['pharmacist', 'queue'],
@@ -125,14 +151,11 @@ export function PharmacistQueuePage() {
     refetchInterval: 15_000,
   });
 
-  const all = (queueQuery.data?.items ?? []).map(buildRow);
+  const all = useMemo(() => (queueQuery.data?.items ?? []).map(buildRow), [queueQuery.data]);
   const active = all.filter((row) => row.rx.status !== 'DISPENSED' && row.rx.status !== 'CANCELLED');
   const attention = active.filter((row) => row.rx.status === 'NEEDS_ATTENTION');
   const overTarget = active.filter((row) => row.overTarget);
   const controlled = active.filter((row) => row.hasControlled);
-  const coldChain = active.filter((row) => row.hasColdChain);
-
-  const visibleBase = attention.length > 0 ? active.filter((row) => row.rx.status !== 'NEEDS_ATTENTION') : active;
 
   const matchesRisk = (row: QueueRow): boolean => {
     switch (risk) {
@@ -142,8 +165,6 @@ export function PharmacistQueuePage() {
         return row.overTarget;
       case 'controlled':
         return row.hasControlled;
-      case 'cold':
-        return row.hasColdChain;
       default:
         return true;
     }
@@ -157,15 +178,61 @@ export function PharmacistQueuePage() {
         return b.elapsedMinutes - a.elapsedMinutes;
       });
 
+  // One flat order for keyboard movement, then the grouped render reads from it.
+  const orderedRows = useMemo(
+    () => PRESCRIPTION_STAGES.flatMap((status) => (risk === 'attention' ? [] : stage(status))).concat(
+      risk === 'attention' || risk === '' ? attention : [],
+    ),
+    // stage() closes over `risk` and `active`; both are in the dependency list below.
+    [risk, all], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+
+  const selectedRow = active.find((row) => row.rx.id === selectedId) ?? null;
+  const selectedIndex = orderedRows.findIndex((row) => row.rx.id === selectedId);
+
+  const moveSelection = (delta: number) => {
+    if (orderedRows.length === 0) return;
+    const nextIndex =
+      selectedIndex === -1
+        ? 0
+        : Math.min(orderedRows.length - 1, Math.max(0, selectedIndex + delta));
+    const nextRow = orderedRows[nextIndex];
+    if (!nextRow) return;
+    setSelectedId(nextRow.rx.id);
+    setDrawerOpen(false);
+    requestAnimationFrame(() => {
+      rowRefs.current.get(nextRow.rx.id)?.scrollIntoView({ block: 'nearest' });
+    });
+  };
+
+  // Keyboard: J and K or the arrow keys move, Enter opens, V and D act, ? explains.
+  useKeyboardShortcut('j', () => moveSelection(1));
+  useKeyboardShortcut('k', () => moveSelection(-1));
+  useKeyboardShortcut('ArrowDown', () => moveSelection(1));
+  useKeyboardShortcut('ArrowUp', () => moveSelection(-1));
+  useKeyboardShortcut('Enter', () => {
+    if (selectedRow) setDrawerOpen(true);
+  });
+  useKeyboardShortcut('v', () => {
+    if (selectedRow) setDrawerOpen(true);
+  });
+  useKeyboardShortcut('?', () => setHelpOpen((value) => !value));
+
   const lastUpdated = formatClock(new Date());
 
-  return (
-    <AppShell
-      title="Prescription queue"
-      subtitle="Prescriptions in this depot, the most urgent first"
-      updatedAt={lastUpdated}
-    >
-      <div className="space-y-4">
+  const pulse =
+    depot.items.length > 0 ? (
+      <DepotPulse items={depot.items} />
+    ) : (
+      <span className="hidden items-center gap-1.5 text-caption text-secondary xl:inline-flex">
+        <span className="h-1.5 w-1.5 rounded-full bg-ok" aria-hidden="true" />
+        Depot calm
+      </span>
+    );
+
+  const list = (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="sticky top-0 z-10 border-b border-border bg-surface-panel px-3 py-2">
         <FilterChipRow label="Filter prescriptions">
           <FilterChip
             label="Needs attention"
@@ -187,89 +254,174 @@ export function PharmacistQueuePage() {
             selected={risk === 'controlled'}
             onClick={() => setRisk(risk === 'controlled' ? '' : 'controlled')}
           />
-          <FilterChip
-            label="Cold chain"
-            count={coldChain.length}
-            selected={risk === 'cold'}
-            onClick={() => setRisk(risk === 'cold' ? '' : 'cold')}
-          />
         </FilterChipRow>
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <span className="flex items-center gap-1.5 text-caption text-tertiary">
+            <span className="h-1.5 w-1.5 rounded-full bg-ice live-pulse" aria-hidden="true" />
+            Updated {lastUpdated}
+          </span>
+          <button
+            type="button"
+            onClick={() => setHelpOpen(true)}
+            className="inline-flex items-center gap-1 rounded-control px-1.5 py-0.5 text-caption text-tertiary hover:bg-surface-subtle hover:text-primary"
+          >
+            <Command aria-hidden="true" className="h-3 w-3" />
+            Shortcuts
+          </button>
+        </div>
+      </div>
 
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {queueQuery.isLoading ? (
-          <LoadingState label="Loading the prescription queue" />
+          <div className="p-3">
+            <LoadingState label="Loading the prescription queue" />
+          </div>
         ) : queueQuery.isError ? (
-          <ErrorAlert error={queueQuery.error} onRetry={() => void queueQuery.refetch()} />
+          <div className="p-3">
+            <ErrorAlert error={queueQuery.error} onRetry={() => void queueQuery.refetch()} />
+          </div>
         ) : active.length === 0 ? (
-          <EmptyState
-            title="No prescriptions waiting"
-            description="New prescriptions appear here as doctors submit them."
-          />
+          <div className="p-3">
+            <EmptyState
+              title="No prescriptions waiting"
+              description="New prescriptions appear here as doctors submit them."
+              illustration="clipboard"
+            />
+          </div>
         ) : (
-          <div className="space-y-6">
+          <>
             {attention.length > 0 && (risk === '' || risk === 'attention') ? (
               <section aria-labelledby="attention-heading">
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-danger bg-danger-subtle px-3 py-2 text-danger">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-danger bg-danger-subtle px-3 py-2 text-danger">
                   <h2 id="attention-heading" className="flex items-center gap-2 text-subsection-title">
                     <CircleAlert aria-hidden="true" className="h-4 w-4" />
                     {plural(attention.length, 'prescription')} need attention
                   </h2>
-                  <p className="text-caption">
-                    Cold-chain quarantine or a stock interruption. Review, then re-verify.
-                  </p>
+                  <p className="text-caption">Quarantine or a stock interruption. Review, then re-verify.</p>
                 </div>
-                <ul className="mt-2 overflow-hidden rounded-panel border border-border bg-surface-panel">
+                <ul>
                   {attention.filter(matchesRisk).map((row) => (
-                    <QueueRowView key={row.rx.id} row={row} />
+                    <QueueRowView
+                      key={row.rx.id}
+                      row={row}
+                      selected={row.rx.id === selectedId}
+                      onSelect={() => setSelectedId(row.rx.id)}
+                      rowRef={(el) => {
+                        if (el) rowRefs.current.set(row.rx.id, el);
+                        else rowRefs.current.delete(row.rx.id);
+                      }}
+                    />
                   ))}
                 </ul>
               </section>
             ) : null}
 
-            <div className="overflow-hidden rounded-panel border border-border bg-surface-panel">
-              {PRESCRIPTION_STAGES.map((status) => {
-                const rows = stage(status);
-                const total = visibleBase.filter((row) => row.rx.status === status).length;
-                return (
-                  <section key={status} aria-labelledby={`stage-${status}`}>
-                    <StageHeader
-                      title={PRESCRIPTION_STATUS[status].label}
-                      count={rows.length}
-                      id={`stage-${status}`}
-                    />
-                    {rows.length === 0 ? (
-                      <StageEmpty>
-                        {total > 0
-                          ? `No ${PRESCRIPTION_STATUS[status].label.toLowerCase()} prescriptions match this filter.`
-                          : `Nothing is ${PRESCRIPTION_STATUS[status].label.toLowerCase()} right now.`}
-                      </StageEmpty>
-                    ) : (
-                      <ul>
-                        {rows.map((row) => (
-                          <QueueRowView key={row.rx.id} row={row} />
-                        ))}
-                      </ul>
-                    )}
-                    {risk !== '' && total > 0 && rows.length === 0 ? (
-                      <div className="px-3 pb-2">
-                        <Button level="tertiary" onClick={() => setRisk('')}>
-                          Clear the filter
-                        </Button>
-                      </div>
-                    ) : null}
-                  </section>
-                );
-              })}
-            </div>
+            {PRESCRIPTION_STAGES.map((status) => {
+              const rows = stage(status);
+              return (
+                <section key={status} aria-labelledby={`stage-${status}`}>
+                  <StageHeader title={PRESCRIPTION_STATUS[status].label} count={rows.length} id={`stage-${status}`} />
+                  {rows.length === 0 ? (
+                    <StageEmpty>
+                      {risk !== ''
+                        ? 'No prescriptions in this stage match the filter.'
+                        : `Nothing is ${PRESCRIPTION_STATUS[status].label.toLowerCase()} right now.`}
+                    </StageEmpty>
+                  ) : (
+                    <ul>
+                      {rows.map((row) => (
+                        <QueueRowView
+                          key={row.rx.id}
+                          row={row}
+                          selected={row.rx.id === selectedId}
+                          onSelect={() => setSelectedId(row.rx.id)}
+                          rowRef={(el) => {
+                            if (el) rowRefs.current.set(row.rx.id, el);
+                            else rowRefs.current.delete(row.rx.id);
+                          }}
+                        />
+                      ))}
+                    </ul>
+                  )}
+                </section>
+              );
+            })}
 
-            <p className="flex items-center gap-2 text-caption text-tertiary">
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-3 text-caption text-tertiary">
               <ShieldAlert aria-hidden="true" className="h-3.5 w-3.5" />
               Allergy and interaction checks run when you open a prescription.
-              <ThermometerSnowflake aria-hidden="true" className="ml-2 h-3.5 w-3.5" />
+              <ThermometerSnowflake aria-hidden="true" className="h-3.5 w-3.5" />
               Cold chain affects stock, not the patient record.
             </p>
-          </div>
+          </>
         )}
       </div>
+    </div>
+  );
+
+  const detail = selectedId ? (
+    <PrescriptionDetailPanel
+      key={selectedId}
+      prescriptionId={selectedId}
+      onClose={() => setSelectedId(null)}
+      onChanged={() => void queueQuery.refetch()}
+    />
+  ) : (
+    <div className="flex h-full flex-col items-center justify-center gap-2 px-6 py-16 text-center">
+      <EmptyState
+        title="Choose a prescription"
+        description="Select a row to review safety, stock, and the next action. Press J and K to move."
+        illustration="clipboard"
+        className="border-0 bg-transparent px-0 py-0 shadow-none"
+      />
+    </div>
+  );
+
+  return (
+    <AppShell
+      title="Prescription queue"
+      subtitle="This depot, the most urgent first"
+      wide
+      pulse={pulse}
+    >
+      {/* Desktop split view. Below 1100 px the detail becomes a drawer. */}
+      <div className="hidden min-h-[calc(100vh-9rem)] grid-cols-[minmax(340px,400px)_minmax(0,1fr)] gap-4 xl:grid">
+        <div className="panel-surface min-h-0 overflow-hidden">{list}</div>
+        <div className="panel-surface min-h-0 overflow-hidden">{detail}</div>
+      </div>
+
+      {/* Narrow: list only, and the detail slides in from the right. */}
+      <div className="xl:hidden">
+        <div className="panel-surface overflow-hidden">{list}</div>
+        <Drawer
+          open={drawerOpen && Boolean(selectedId)}
+          title={selectedRow ? `Prescription ${selectedRow.rx.prescriptionNumber}` : 'Prescription'}
+          onClose={() => setDrawerOpen(false)}
+        >
+          {selectedId ? (
+            <PrescriptionDetailPanel
+              key={selectedId}
+              prescriptionId={selectedId}
+              embedded
+              onClose={() => setDrawerOpen(false)}
+              onChanged={() => void queueQuery.refetch()}
+            />
+          ) : null}
+        </Drawer>
+      </div>
+
+      <ShortcutHelp open={helpOpen} onClose={() => setHelpOpen(false)} />
+
+      {selectedRow ? (
+        <button
+          type="button"
+          onClick={() => setDrawerOpen(true)}
+          className="fixed bottom-4 left-1/2 z-30 -translate-x-1/2 rounded-full border border-border bg-surface-panel px-4 py-2 text-caption font-medium text-primary shadow-overlay xl:hidden"
+        >
+          Open {selectedRow.rx.prescriptionNumber}
+          <X aria-hidden="true" className="ml-1 inline h-3 w-3 align-[-1px]" />
+        </button>
+      ) : null}
     </AppShell>
   );
 }

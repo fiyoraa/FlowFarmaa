@@ -1,9 +1,13 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+/* eslint-disable react-refresh/only-export-components */
+import { useQuery } from '@tanstack/react-query';
 import {
   Bell,
   Boxes,
   CalendarClock,
+  ChevronsLeft,
+  ChevronsRight,
   ClipboardList,
+  Clock,
   FilePlus2,
   History,
   LayoutDashboard,
@@ -20,6 +24,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
 import { isSandboxMode } from '../../api/client';
 import { resetSandboxState } from '../../api/demo-sandbox';
 import { notificationsApi } from '../../api/endpoints';
@@ -27,7 +32,7 @@ import type { UserRole } from '../../api/types';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { USER_ROLE } from '../../lib/labels';
-import { DemoBar, PageHeader } from '../ui/PageHeader';
+import { DemoBar } from '../ui/PageHeader';
 
 interface NavItem {
   to: string;
@@ -44,9 +49,9 @@ interface NavGroup {
 /**
  * Navigation per role. Each label is exactly the page name in
  * docs/design-system.md section 8, so the sidebar, the h1 and the browser tab
- * never disagree.
+ * never disagree. Each role sees only its own pages, grouped by job.
  */
-function getNavGroupsForRole(role: UserRole): NavGroup[] {
+export function getNavGroupsForRole(role: UserRole): NavGroup[] {
   switch (role) {
     case 'DOCTOR':
       return [
@@ -108,6 +113,16 @@ function getNavGroupsForRole(role: UserRole): NavGroup[] {
   }
 }
 
+const SIDEBAR_STORAGE_KEY = 'flowfarmaa_sidebar_collapsed';
+
+function readCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(SIDEBAR_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 /** The account menu. Holds sign out and, in the demo, a way back to a clean state. */
 function UserMenu({ onSignOut }: { onSignOut: () => void }) {
   const { user } = useAuth();
@@ -149,11 +164,11 @@ function UserMenu({ onSignOut }: { onSignOut: () => void }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={`Account menu for ${user.fullName}`}
-        className="flex h-9 items-center gap-2 rounded-control border border-border px-2 text-secondary hover:bg-surface-subtle hover:text-primary"
+        className="pressable flex h-9 items-center gap-2 rounded-control border border-border px-2 text-secondary hover:bg-surface-subtle hover:text-primary"
       >
         <span
           aria-hidden="true"
-          className="flex h-6 w-6 items-center justify-center rounded-full bg-accent-subtle text-caption font-semibold text-accent"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-action-subtle text-caption font-semibold text-action"
         >
           {initials}
         </span>
@@ -164,7 +179,7 @@ function UserMenu({ onSignOut }: { onSignOut: () => void }) {
         <div
           role="menu"
           aria-label="Account"
-          className="absolute right-0 top-full z-30 mt-1 w-60 rounded-panel border border-border bg-surface-panel py-1 shadow-overlay"
+          className="overlay-surface overlay-enter absolute right-0 top-full z-30 mt-1 w-60 py-1"
         >
           <div className="border-b border-border px-3 py-2">
             <p className="truncate text-emphasis text-primary">{user.fullName}</p>
@@ -208,23 +223,53 @@ function UserMenu({ onSignOut }: { onSignOut: () => void }) {
   );
 }
 
+function SearchTrigger({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex h-9 items-center gap-2 rounded-control border border-border px-3 text-caption text-secondary hover:bg-surface-subtle hover:text-primary"
+      aria-label="Search or jump to"
+    >
+      <span className="hidden items-center gap-2 sm:flex">
+        <span>Search or jump to</span>
+      </span>
+      <kbd className="inline-flex items-center rounded border border-border px-1 text-caption text-tertiary">
+        Ctrl K
+      </kbd>
+    </button>
+  );
+}
+
+export interface AppShellProps {
+  title: string;
+  subtitle?: string;
+  updatedAt?: string;
+  actions?: ReactNode;
+  children: ReactNode;
+  /** Content spans edge to edge when a screen owns its own split layout. */
+  wide?: boolean;
+  /** The depot pulse content, rendered in the top bar on wide screens. */
+  pulse?: ReactNode;
+  /** Opens the command palette. */
+  onSearch?: () => void;
+}
+
 export function AppShell({
   title,
   subtitle,
   updatedAt,
   actions,
   children,
-}: {
-  title: string;
-  subtitle?: string;
-  updatedAt?: string;
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
+  wide = false,
+  pulse,
+  onSearch,
+}: AppShellProps) {
   const { user, logout } = useAuth();
   const { isDark, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(readCollapsed);
 
   const notificationsQuery = useQuery({
     queryKey: ['notifications', 'unread-badge', user?.id],
@@ -236,57 +281,85 @@ export function AppShell({
   const unreadCount = notificationsQuery.data?.unreadCount ?? 0;
   const navGroups = user ? getNavGroupsForRole(user.role) : [];
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(SIDEBAR_STORAGE_KEY, String(collapsed));
+    } catch {
+      // Ignore storage errors in restricted browser modes.
+    }
+  }, [collapsed]);
+
   const handleSignOut = async () => {
     await logout();
     navigate('/login');
   };
 
-  const sidebarContent = (
-    <div className="flex h-full flex-col justify-between bg-surface-panel px-4 py-4">
+  const sidebarContent = (isCollapsed: boolean) => (
+    <div className="flex h-full flex-col justify-between bg-sidebar-gradient px-3 py-4">
       <div>
         <Link
           to="/"
           onClick={() => setMobileMenuOpen(false)}
-          className="flex items-center gap-3 px-2 pb-4"
+          className="flex items-center gap-2.5 px-2 pb-5"
+          aria-label="FlowFarmaa home"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-control bg-accent text-accent-contrast">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-ink-active text-ice">
             <Pill aria-hidden="true" className="h-5 w-5" />
           </span>
-          <span>
-            <span className="block text-emphasis text-primary">FlowFarmaa</span>
-            <span className="block text-caption text-tertiary">Outpatient pharmacy</span>
-          </span>
+          {isCollapsed ? null : (
+            <span className="min-w-0">
+              <span className="block truncate font-condensed text-emphasis text-ink-text">FlowFarmaa</span>
+              <span className="block truncate text-caption text-ink-muted">Outpatient pharmacy</span>
+            </span>
+          )}
         </Link>
 
-        <nav aria-label="Main navigation" className="space-y-6">
+        <nav aria-label="Main navigation" className="space-y-5">
           {navGroups.map((group) => (
             <div key={group.heading}>
-              <p className="px-3 pb-2 text-caption text-tertiary">{group.heading}</p>
-              <ul className="space-y-1">
+              {isCollapsed ? (
+                <div aria-hidden="true" className="mx-2 mb-2 h-px bg-ink-line" />
+              ) : (
+                <p className="px-3 pb-1.5 text-caption text-ink-muted">{group.heading}</p>
+              )}
+              <ul className="space-y-0.5">
                 {group.items.map((item) => (
                   <li key={item.to}>
                     <NavLink
                       to={item.to}
                       end={item.end}
                       onClick={() => setMobileMenuOpen(false)}
+                      title={isCollapsed ? item.label : undefined}
                       className={({ isActive }) =>
                         [
-                          'flex min-h-[40px] items-center justify-between rounded-control px-3 py-2 text-body transition-colors duration-150 ease-out',
+                          'group/nav relative flex min-h-[40px] items-center rounded-control px-3 py-2 text-body',
+                          'transition-colors duration-fast ease-out-token',
+                          isCollapsed ? 'justify-center' : 'justify-between',
                           isActive
-                            ? 'bg-accent-subtle font-medium text-accent'
-                            : 'text-secondary hover:bg-surface-subtle hover:text-primary',
+                            ? 'bg-ink-active font-medium text-ink-text'
+                            : 'text-ink-muted hover:bg-ink-active/60 hover:text-ink-text',
                         ].join(' ')
                       }
                     >
-                      <span className="flex items-center gap-3">
-                        {item.icon}
-                        <span>{item.label}</span>
-                      </span>
-                      {item.to === '/notifications' && unreadCount > 0 ? (
-                        <span className="min-w-[16px] rounded-full bg-danger px-2 text-center text-caption font-semibold tabular-nums text-danger-contrast">
-                          {unreadCount}
-                        </span>
-                      ) : null}
+                      {({ isActive }) => (
+                        <>
+                          {isActive ? (
+                            <span
+                              aria-hidden="true"
+                              className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-ice"
+                            />
+                          ) : null}
+                          <span className={['flex min-w-0 items-center gap-3', isCollapsed ? '' : 'flex-1'].join(' ')}>
+                            {item.icon}
+                            {isCollapsed ? null : <span className="truncate">{item.label}</span>}
+                          </span>
+                          {!isCollapsed && item.to === '/notifications' && unreadCount > 0 ? (
+                            <span className="min-w-[16px] rounded-full bg-danger px-1.5 text-center text-caption font-semibold tabular-nums text-danger-contrast">
+                              {unreadCount}
+                            </span>
+                          ) : null}
+                        </>
+                      )}
                     </NavLink>
                   </li>
                 ))}
@@ -296,10 +369,30 @@ export function AppShell({
         </nav>
       </div>
 
-      <div className="border-t border-border pt-4">
-        <p className="px-1 text-caption text-tertiary">
-          Educational portfolio system. All data is fictional and is not for clinical decisions.
-        </p>
+      <div className={isCollapsed ? 'flex justify-center' : ''}>
+        <button
+          type="button"
+          onClick={() => setCollapsed((value) => !value)}
+          aria-label={collapsed ? 'Expand the navigation' : 'Collapse the navigation'}
+          className={[
+            'mb-3 flex items-center gap-2 rounded-control px-2 py-1.5 text-caption text-ink-muted hover:bg-ink-active/60 hover:text-ink-text',
+            isCollapsed ? 'justify-center' : 'w-full justify-start',
+          ].join(' ')}
+        >
+          {collapsed ? (
+            <ChevronsRight aria-hidden="true" className="h-4 w-4" />
+          ) : (
+            <>
+              <ChevronsLeft aria-hidden="true" className="h-4 w-4" />
+              <span>Collapse</span>
+            </>
+          )}
+        </button>
+        {isCollapsed ? null : (
+          <p className="border-t border-ink-line px-2 pt-3 text-caption text-ink-muted">
+            Educational system. All data is fictional and not for clinical decisions.
+          </p>
+        )}
       </div>
     </div>
   );
@@ -308,39 +401,46 @@ export function AppShell({
     <div className="flex min-h-screen bg-surface-page text-body text-primary">
       <a
         href="#main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-accent focus:px-3 focus:py-2 focus:text-accent-contrast"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-50 focus:rounded-control focus:bg-action focus:px-3 focus:py-2 focus:text-action-contrast"
       >
         Skip to content
       </a>
 
-      <aside className="hidden w-[232px] shrink-0 border-r border-border lg:block">
-        <div className="sticky top-0 h-screen overflow-y-auto">{sidebarContent}</div>
+      <aside
+        className={[
+          'hidden shrink-0 border-r border-ink-line transition-[width] duration-base ease-out-token lg:block',
+          collapsed ? 'w-16' : 'w-60',
+        ].join(' ')}
+      >
+        <div className="sticky top-0 h-screen overflow-y-auto">{sidebarContent(collapsed)}</div>
       </aside>
 
       {mobileMenuOpen ? (
         <div className="fixed inset-0 z-40 flex lg:hidden">
           <div
-            className="fixed inset-0 bg-black/40"
+            className="fixed inset-0"
+            style={{ backgroundColor: 'var(--scrim)' }}
             onClick={() => setMobileMenuOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative z-10 w-72 max-w-[85vw] border-r border-border bg-surface-panel">
+          <aside className="relative z-10 w-64 max-w-[85vw] border-r border-ink-line">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Close navigation menu"
-              className="absolute right-3 top-4 rounded-control p-2 text-secondary hover:bg-surface-subtle"
+              className="absolute right-3 top-4 rounded-control p-2 text-ink-muted hover:bg-ink-active"
             >
               <X aria-hidden="true" className="h-5 w-5" />
             </button>
-            {sidebarContent}
+            {sidebarContent(false)}
           </aside>
         </div>
       ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-20 border-b border-border bg-surface-panel">
-          <div className="flex items-center justify-between gap-4 px-4 py-2 sm:px-6">
+          <DemoBar />
+          <div className="flex h-14 items-center justify-between gap-3 px-4 sm:px-6">
             <div className="flex min-w-0 items-center gap-3">
               <button
                 type="button"
@@ -350,16 +450,17 @@ export function AppShell({
               >
                 <Menu aria-hidden="true" className="h-4 w-4" />
               </button>
-              <span className="truncate text-emphasis text-primary lg:hidden">FlowFarmaa</span>
+              <PageHeading title={title} subtitle={subtitle} />
             </div>
 
             <div className="flex items-center gap-2">
+              <div className="hidden xl:block">{pulse}</div>
+              <SearchTrigger onOpen={onSearch ?? (() => undefined)} />
+
               <Link
                 to="/notifications"
                 aria-label={
-                  unreadCount > 0
-                    ? `Notifications, ${unreadCount} unread`
-                    : 'Notifications, none unread'
+                  unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications, none unread'
                 }
                 className="relative rounded-control border border-border p-2 text-secondary hover:bg-surface-subtle"
               >
@@ -387,14 +488,49 @@ export function AppShell({
               <UserMenu onSignOut={() => void handleSignOut()} />
             </div>
           </div>
-          <DemoBar />
         </header>
 
+        {pulse ? <div className="border-b border-border bg-surface-panel px-4 py-2 sm:px-6 xl:hidden">{pulse}</div> : null}
+
         <main id="main" className="flex-1 px-4 py-6 sm:px-6">
-          <PageHeader title={title} subtitle={subtitle} updatedAt={updatedAt} actions={actions} />
-          {children}
+          <div className={wide ? 'w-full' : 'mx-auto w-full max-w-[1440px]'}>
+            <PageHeaderRow updatedAt={updatedAt} actions={actions} />
+            {children}
+          </div>
         </main>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The h1 lives in the top bar, per DESIGN.md section 6.1. A long record title
+ * truncates with a title attribute rather than pushing the controls away.
+ */
+function PageHeading({ title, subtitle }: { title: string; subtitle?: string }) {
+  return (
+    <div className="min-w-0">
+      <h1 title={title} className="truncate font-condensed text-page-title text-primary">
+        {title}
+      </h1>
+      {subtitle ? <p className="truncate text-caption text-secondary">{subtitle}</p> : null}
+    </div>
+  );
+}
+
+function PageHeaderRow({ updatedAt, actions }: { updatedAt?: string; actions?: ReactNode }) {
+  if (!updatedAt && !actions) return null;
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        {updatedAt ? (
+          <span className="flex items-center gap-1.5 tabular-nums text-caption text-tertiary">
+            <Clock aria-hidden="true" className="h-3 w-3" />
+            Updated {updatedAt}
+          </span>
+        ) : null}
+      </div>
+      {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
   );
 }
