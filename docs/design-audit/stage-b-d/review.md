@@ -97,8 +97,6 @@ Twenty of the twenty-four points the checks can support, with no zero on lines
   false because the queue payload carries no cold-chain field. DESIGN.md known
   issue 10 asks for the flag. Fixing it needs an API field, which is out of
   scope for design work, so it is recorded rather than faked.
-- **`scripts/capture-screens.mjs` is untracked and unwired.** Either wire it into
-  a documented command or delete it, so the repo does not carry dead tooling.
 
 ## Fixed in this pass, after the first review
 
