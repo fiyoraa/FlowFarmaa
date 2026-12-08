@@ -8,9 +8,10 @@ import { Button } from '../../components/ui/Button';
 import { DataTable, TBody, Td, Th, THead, Tr, TableEmptyRow } from '../../components/ui/DataTable';
 import { Dialog } from '../../components/ui/Dialog';
 import { FilterChip, FilterChipRow } from '../../components/ui/FilterChip';
-import { FormField, TextInput } from '../../components/ui/FormField';
-import { EmptyState, ErrorAlert, LoadingState, SuccessBanner } from '../../components/ui/StateFeedback';
+import { FormField, Select, TextInput } from '../../components/ui/FormField';
+import { EmptyState, ErrorAlert, LoadingState } from '../../components/ui/StateFeedback';
 import { StatusBadge } from '../../components/ui/StatusBadge';
+import { useToast } from '../../components/ui/Toast';
 import { DRUG_FORM } from '../../lib/labels';
 
 const DRUG_FORMS: DrugForm[] = ['TABLET', 'CAPSULE', 'SYRUP', 'INJECTION', 'VIAL_PEN', 'INHALER', 'TOPICAL'];
@@ -53,6 +54,7 @@ function formatIdr(amount: string | number): string {
 
 export function AdminDrugsPage() {
   const queryClient = useQueryClient();
+  const { show } = useToast();
 
   const [search, setSearch] = useState('');
   const [controlledOnly, setControlledOnly] = useState(false);
@@ -62,7 +64,7 @@ export function AdminDrugsPage() {
   const [editing, setEditing] = useState<Drug | null>(null);
   const [form, setForm] = useState<DrugFormState>(INITIAL_FORM);
   const [formError, setFormError] = useState<string | null>(null);
-  const [confirmation, setConfirmation] = useState<string | null>(null);
+  const [deactivateTarget, setDeactivateTarget] = useState<Drug | null>(null);
 
   const drugsQuery = useQuery({
     queryKey: ['admin', 'drugs', search, controlledOnly, coldChainOnly, includeInactive],
@@ -84,7 +86,10 @@ export function AdminDrugsPage() {
   const createMutation = useMutation({
     mutationFn: drugsApi.create,
     onSuccess: (created) => {
-      setConfirmation(`Added ${created.genericName} (${created.sku}) to the formulary.`);
+      show({
+        message: `Added ${created.genericName} (${created.sku}) to the formulary`,
+        tone: 'ok',
+      });
       setDialogOpen(false);
       refresh();
     },
@@ -94,7 +99,7 @@ export function AdminDrugsPage() {
     mutationFn: ({ id, payload }: { id: string; payload: Parameters<typeof drugsApi.update>[1] }) =>
       drugsApi.update(id, payload),
     onSuccess: (updated) => {
-      setConfirmation(`Saved changes to ${updated.genericName}.`);
+      show({ message: `Saved changes to ${updated.genericName}`, tone: 'ok' });
       setDialogOpen(false);
       refresh();
     },
@@ -103,7 +108,11 @@ export function AdminDrugsPage() {
   const deactivateMutation = useMutation({
     mutationFn: drugsApi.deactivate,
     onSuccess: (updated) => {
-      setConfirmation(`Deactivated ${updated.genericName}. It can no longer be prescribed.`);
+      show({
+        message: `Deactivated ${updated.genericName}. It can no longer be prescribed`,
+        tone: 'ok',
+      });
+      setDeactivateTarget(null);
       refresh();
     },
   });
@@ -200,7 +209,6 @@ export function AdminDrugsPage() {
       subtitle="Medications, controlled caps, cold-chain flags, and reorder levels for this depot"
     >
       <div className="space-y-4">
-        <SuccessBanner message={confirmation} onDismiss={() => setConfirmation(null)} />
         <ErrorAlert error={deactivateMutation.error} />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -255,6 +263,7 @@ export function AdminDrugsPage() {
           <EmptyState
             title="No medications match these filters"
             description="Clear the search or filters, or add a new medication to the formulary."
+            illustration="blister"
             action={
               <Button level="secondary" onClick={openCreate}>
                 Add medication
@@ -315,7 +324,7 @@ export function AdminDrugsPage() {
                             level="secondary"
                             icon={<PowerOff aria-hidden="true" className="h-3.5 w-3.5" />}
                             disabled={deactivateMutation.isPending}
-                            onClick={() => deactivateMutation.mutate(drug.id)}
+                            onClick={() => setDeactivateTarget(drug)}
                           >
                             Deactivate {drug.genericName}
                           </Button>
@@ -388,20 +397,19 @@ export function AdminDrugsPage() {
           <div className="grid gap-3 sm:grid-cols-3">
             <FormField label="Form" required>
               {({ controlId }) => (
-                <select
+                <Select
                   id={controlId}
                   value={form.form}
                   onChange={(event) =>
                     setForm((state) => ({ ...state, form: event.target.value as DrugForm }))
                   }
-                  className="h-9 w-full rounded-control border border-border-strong bg-surface-panel px-3 text-body text-primary"
                 >
                   {DRUG_FORMS.map((drugForm) => (
                     <option key={drugForm} value={drugForm}>
                       {DRUG_FORM[drugForm]}
                     </option>
                   ))}
-                </select>
+                </Select>
               )}
             </FormField>
             <FormField label="Strength" required>
@@ -514,6 +522,24 @@ export function AdminDrugsPage() {
             ) : null}
           </fieldset>
         </form>
+      </Dialog>
+
+      <Dialog
+        open={Boolean(deactivateTarget)}
+        title={deactivateTarget ? `Deactivate ${deactivateTarget.genericName}` : 'Deactivate medication'}
+        description="A deactivated medication stays in stock and on past prescriptions but cannot be chosen for a new one."
+        onClose={() => setDeactivateTarget(null)}
+        confirmLabel={deactivateTarget ? `Deactivate ${deactivateTarget.genericName}` : 'Deactivate'}
+        confirmLevel="destructive"
+        confirmLoading={deactivateMutation.isPending}
+        onConfirm={() => {
+          if (deactivateTarget) deactivateMutation.mutate(deactivateTarget.id);
+        }}
+      >
+        <ErrorAlert error={deactivateMutation.error} />
+        <p className="text-body text-secondary">
+          Stock on the shelf is untouched. Receive it, adjust it, or discard it from Inventory.
+        </p>
       </Dialog>
     </AppShell>
   );
