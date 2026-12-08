@@ -698,17 +698,32 @@ function buildInitialSandboxState(): SandboxState {
     },
   ];
 
-  const readings: TemperatureLog[] = [4.1, 4.4, 4.6, 4.5, 4.8, 5.1].map((temp, idx, arr) => ({
-    id: `tlog-a1-${idx}`,
-    refrigeratorId: fridgeA1Id,
-    pharmacyId: depotAId,
-    temperatureCelsius: temp,
-    minSafeCelsius: 2,
-    maxSafeCelsius: 8,
-    isOutOfRange: false,
-    recordedAt: isoHour(-(arr.length - 1 - idx)),
-    ingestedAt: isoHour(-(arr.length - 1 - idx)),
-  }));
+  // Six hours of readings for FRIDGE-A1, every 15 minutes, quietly in range.
+  // FRIDGE-A2 drifts out of range in the last hour so the cold-chain screen has
+  // a real trace to draw before anyone presses the simulation control.
+  const a1Temps = [4.1, 4.0, 4.2, 4.4, 4.3, 4.6, 4.8, 4.7, 4.5, 4.6, 4.8, 5.0, 5.1, 4.9, 4.7, 4.6, 4.7, 4.8, 4.6, 4.5, 4.4, 4.5, 4.6, 4.4];
+  const a2Temps = [3.9, 4.1, 4.0, 4.3, 4.5, 4.4, 4.6, 4.8, 5.0, 5.2, 5.6, 6.1, 6.6, 7.1, 7.4, 7.8, 8.2, 8.7, 9.1, 8.9, 9.2, 9.4, 9.1, 8.8];
+  const readings: TemperatureLog[] = [];
+  const pushSeries = (fridgeId: string, min: number, max: number, temps: number[], prefix: string) => {
+    temps.forEach((temperatureCelsius, index) => {
+      const hoursAgo = (temps.length - 1 - index) * 0.25;
+      readings.push({
+        id: `${prefix}-${index}`,
+        refrigeratorId: fridgeId,
+        pharmacyId: depotAId,
+        temperatureCelsius,
+        minSafeCelsius: min,
+        maxSafeCelsius: max,
+        isOutOfRange: temperatureCelsius < min || temperatureCelsius > max,
+        recordedAt: isoHour(-hoursAgo),
+        ingestedAt: isoHour(-hoursAgo),
+      });
+    });
+  };
+  pushSeries(fridgeA1Id, 2, 8, a1Temps, 'tlog-a1');
+  pushSeries(fridgeA2Id, 2, 8, a2Temps, 'tlog-a2');
+  // Newest first, which every reader of this list assumes.
+  readings.sort((a, b) => b.recordedAt.localeCompare(a.recordedAt));
 
   const notifications: NotificationItem[] = [
     {
@@ -1540,6 +1555,14 @@ export async function handleSandboxRequest<T>(
     saveSandboxState(state);
     return found as T;
   }
+  const unreadMatch = cleanPath.match(/^\/notifications\/([^/]+)\/unread$/);
+  if (unreadMatch && method === 'PATCH') {
+    const found = state.notifications.find((n) => n.id === unreadMatch[1])!;
+    found.isRead = false;
+    found.readAt = null;
+    saveSandboxState(state);
+    return found as T;
+  }
   if (cleanPath === '/notifications/read-all' && method === 'POST') {
     let updatedCount = 0;
     for (const n of state.notifications) {
@@ -1555,6 +1578,7 @@ export async function handleSandboxRequest<T>(
 
   // Analytics dashboard
   if (cleanPath === '/analytics/dashboard') {
+    const requestedDays = Number(q.days || 14);
     const statusMap = new Map<PrescriptionStatus, number>();
     for (const rx of state.prescriptions) {
       statusMap.set(rx.status, (statusMap.get(rx.status) ?? 0) + 1);
@@ -1589,41 +1613,39 @@ export async function handleSandboxRequest<T>(
       .slice()
       .sort((a, b) => a.recordedAt.localeCompare(b.recordedAt));
 
+    // At least ten days of waiting time, so the chart is meaningful before
+    // anyone touches the demo. Values wobble around the 30 min target and a few
+    // days run over it, which the attention strip picks up.
+    const baseSeries = [21, 24, 23, 26, 29, 31, 27, 24, 22, 25, 28, 26, 23, 24, 22, 27];
+    const pointCount = Math.min(requestedDays, 30);
+    const daily: AdminDashboardAnalytics['waitingTime']['daily'] = Array.from(
+      { length: pointCount },
+      (_, index) => {
+        const daysAgo = pointCount - 1 - index;
+        const avg = baseSeries[index % baseSeries.length]!;
+        return {
+          date: new Date(Date.now() - daysAgo * 86_400_000).toISOString().slice(0, 10),
+          nonCompoundedAvg: avg,
+          nonCompoundedP90: avg + 5 + (index % 3),
+          compoundedAvg: avg + 22 + (index % 4),
+          compoundedP90: avg + 30 + (index % 5),
+          dispensedCount: 8 + (index % 7),
+        };
+      },
+    );
+    const average = (values: number[]) =>
+      Math.round((values.reduce((sum, value) => sum + value, 0) / Math.max(1, values.length)) * 10) / 10;
+
     const dashboard: AdminDashboardAnalytics = {
       pharmacyId: state.pharmacies[0]!.id,
       pharmacyName: state.pharmacies[0]!.name,
-      days: Number(q.days || 14),
+      days: requestedDays,
       waitingTime: {
         nonCompoundedTargetMinutes: 30,
         compoundedTargetMinutes: 60,
-        overallAvgMinutes: 24,
-        overallP90Minutes: 29,
-        daily: [
-          {
-            date: new Date(Date.now() - 2 * 86_400_000).toISOString().slice(0, 10),
-            nonCompoundedAvg: 21,
-            nonCompoundedP90: 28,
-            compoundedAvg: 44,
-            compoundedP90: 55,
-            dispensedCount: 12,
-          },
-          {
-            date: new Date(Date.now() - 86_400_000).toISOString().slice(0, 10),
-            nonCompoundedAvg: 24,
-            nonCompoundedP90: 29,
-            compoundedAvg: 49,
-            compoundedP90: 58,
-            dispensedCount: 15,
-          },
-          {
-            date: new Date().toISOString().slice(0, 10),
-            nonCompoundedAvg: 24,
-            nonCompoundedP90: 24,
-            compoundedAvg: null,
-            compoundedP90: null,
-            dispensedCount: 1,
-          },
-        ],
+        overallAvgMinutes: average(daily.map((day) => day.nonCompoundedAvg ?? 0)),
+        overallP90Minutes: average(daily.map((day) => day.nonCompoundedP90 ?? 0)),
+        daily,
       },
       prescriptionsByStatus: Array.from(statusMap.entries()).map(([status, count]) => ({
         status,

@@ -26,7 +26,7 @@ describe('Phase 7 Admin Analytics Dashboard & Static GitHub Pages Sandbox', () =
     });
   });
 
-  it('renders KPI summary cards, waiting time targets, and cold-chain risk tables in AdminDashboardPage', async () => {
+  it('renders the attention strip, waiting-time summary, and cold-chain risk tables in AdminDashboardPage', async () => {
     saveStoredSession({
       user: {
         id: 'admin-a',
@@ -171,13 +171,22 @@ describe('Phase 7 Admin Analytics Dashboard & Static GitHub Pages Sandbox', () =
     );
 
     await waitFor(() => {
-      expect(screen.getByText('22.5m / 29m')).toBeInTheDocument();
+      expect(
+        screen.getByText('Waiting time stayed within 30 min on 1 of 1 days.'),
+      ).toBeInTheDocument();
     });
 
-    expect(screen.getByText('30%')).toBeInTheDocument();
-    expect(screen.getByText('1 SKUs')).toBeInTheDocument();
-    expect(screen.getByText(/Adalimumab-F \(Biologic\) \(BIO-2026-A1\)/i)).toBeInTheDocument();
-    expect(screen.getByText(/Cold-chain timeline — FRIDGE-A1/i)).toBeInTheDocument();
+    // The attention strip leads the page with what needs action, not KPI tiles.
+    expect(screen.getByRole('heading', { name: 'Needs attention' })).toBeInTheDocument();
+    expect(screen.getByText('Stock to handle')).toBeInTheDocument();
+    expect(
+      screen.getByText('1 drug below reorder, 1 batch expiring within 60 days.'),
+    ).toBeInTheDocument();
+
+    // The cold-chain chart names the fridge it monitors, so a reader never has
+    // to guess which one the values belong to.
+    expect(screen.getByRole('heading', { name: 'Temperature history' })).toBeInTheDocument();
+    expect(screen.getByText(/FRIDGE-A1, last 14 days/i)).toBeInTheDocument();
   });
 
   it('supports static GitHub Pages sandbox login, analytics aggregation, and FRIDGE-A1 excursion simulation', async () => {

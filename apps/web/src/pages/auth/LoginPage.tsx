@@ -1,10 +1,22 @@
-import { AlertTriangle, Check, Moon, Pill, Sun, UserPlus } from 'lucide-react';
+import { Moon, Pill, Sun } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Button } from '../../components/ui/Button';
+import { FormField, TextInput } from '../../components/ui/FormField';
+import { InlineBanner } from '../../components/ui/InlineBanner';
 import { ErrorAlert } from '../../components/ui/StateFeedback';
 import { getHomeRouteForRole, useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { DEMO_ACCOUNT_PRESETS, type DemoAccountPreset } from './demo-accounts';
+import { InstrumentMotif } from './InstrumentMotif';
+
+/** The role order, and one sentence describing what each role does here. */
+const DEMO_GROUPS = [
+  { role: 'PHARMACIST' as const, heading: 'Pharmacist', note: 'Verify, prepare, and dispense.' },
+  { role: 'PHARMACY_ADMIN' as const, heading: 'Pharmacy admin', note: 'Stock, slots, and cold chain.' },
+  { role: 'DOCTOR' as const, heading: 'Doctor', note: 'Write prescriptions.' },
+  { role: 'PATIENT' as const, heading: 'Patient', note: 'Track and collect.' },
+];
 
 export function LoginPage() {
   const { user, isAuthenticated, login } = useAuth();
@@ -14,7 +26,7 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [selectedDemoEmail, setSelectedDemoEmail] = useState<string | null>(null);
+  const [selectedEmail, setSelectedEmail] = useState<string | null>(null);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<unknown>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -23,12 +35,12 @@ export function LoginPage() {
     return <Navigate to={getHomeRouteForRole(user.role)} replace />;
   }
 
-  const fromState = location.state as { from?: { pathname?: string } } | null;
+  const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname;
 
-  const handleFillDemo = (preset: DemoAccountPreset) => {
+  const fillDemo = (preset: DemoAccountPreset) => {
     setEmail(preset.email);
     setPassword(preset.password);
-    setSelectedDemoEmail(preset.email);
+    setSelectedEmail(preset.email);
     setValidationError(null);
     setSubmitError(null);
   };
@@ -38,9 +50,9 @@ export function LoginPage() {
     setValidationError(null);
     setSubmitError(null);
 
-    const trimmedEmail = email.trim();
-    if (!trimmedEmail || !trimmedEmail.includes('@')) {
-      setValidationError('Enter a valid email address.');
+    const trimmed = email.trim();
+    if (!trimmed || !trimmed.includes('@')) {
+      setValidationError('Enter an email address in the form name@hospital.test.');
       return;
     }
     if (!password) {
@@ -50,9 +62,8 @@ export function LoginPage() {
 
     setSubmitting(true);
     try {
-      const signedInUser = await login(trimmedEmail, password);
-      const target = fromState?.from?.pathname || getHomeRouteForRole(signedInUser.role);
-      navigate(target, { replace: true });
+      const signedIn = await login(trimmed, password);
+      navigate(from || getHomeRouteForRole(signedIn.role), { replace: true });
     } catch (error) {
       setSubmitError(error);
     } finally {
@@ -61,183 +72,149 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F8F7] px-4 py-6 text-slate-900 sm:px-6 dark:bg-[#0D1414] dark:text-slate-100">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <header className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950">
-              <Pill className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-lg font-bold tracking-tight text-slate-900 dark:text-white">
-                FlowFarmaa
-              </h1>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
-                Hospital Outpatient Pharmacy & Cold-Chain Portal
-              </p>
-            </div>
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      {/* Sign-in area: the form first, then the demo accounts as the main element. */}
+      <div className="flex flex-1 flex-col px-4 py-6 sm:px-6 lg:overflow-y-auto lg:px-12 lg:py-10">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-control bg-action text-action-contrast">
+              <Pill aria-hidden="true" className="h-5 w-5" />
+            </span>
+            <span>
+              <span className="block font-condensed text-emphasis text-primary">FlowFarmaa</span>
+              <span className="block text-caption text-tertiary">Outpatient pharmacy</span>
+            </span>
           </div>
-
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-100 dark:border-[#1E2E2E] dark:bg-[#131D1D] dark:text-slate-200 dark:hover:bg-[#1A2828]"
+            aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="rounded-control border border-border p-2 text-secondary hover:bg-surface-subtle"
           >
-            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            {isDark ? <Sun aria-hidden="true" className="h-4 w-4" /> : <Moon aria-hidden="true" className="h-4 w-4" />}
           </button>
-        </header>
-
-        <div
-          role="note"
-          className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200"
-        >
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600 dark:text-amber-400" />
-          <div>
-            <p className="font-semibold">Educational Portfolio Project Disclaimer</p>
-            <p className="mt-0.5 text-amber-900/90 dark:text-amber-200/90">
-              All patients, drugs, stock batches, allergy conflicts, and drug interaction rules in
-              FlowFarmaa are fictional seed data for portfolio demonstration only. Do not use this
-              system for real medical or clinical decisions.
-            </p>
-          </div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Sign in form */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-5 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            <h2 className="text-xl font-semibold text-slate-900 dark:text-white">Sign in</h2>
-            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-              Access your doctor, pharmacist, patient, or pharmacy admin workspace.
-            </p>
+        <div className="mx-auto w-full max-w-xl flex-1 py-8">
+          <h1 className="font-condensed text-page-title text-primary">Sign in</h1>
+          <p className="mt-1 text-body text-secondary">
+            A hospital outpatient pharmacy with a cold chain. Pick a demo account to open one role.
+          </p>
 
-            <form onSubmit={(e) => void handleSubmit(e)} noValidate className="mt-5 space-y-4">
-              {validationError ? (
-                <div
-                  role="alert"
-                  className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
-                >
-                  {validationError}
-                </div>
-              ) : null}
+          <form onSubmit={(event) => void handleSubmit(event)} noValidate className="mt-5 space-y-4">
+            {validationError ? <InlineBanner family="danger">{validationError}</InlineBanner> : null}
+            <ErrorAlert error={submitError} />
 
-              <ErrorAlert error={submitError} />
-
-              <div>
-                <label
-                  htmlFor="login-email"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-                >
-                  Email address
-                </label>
-                <input
-                  id="login-email"
+            <FormField label="Email address" required>
+              {({ controlId }) => (
+                <TextInput
+                  id={controlId}
                   type="email"
                   autoComplete="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(event) => setEmail(event.target.value)}
                   placeholder="name@flowfarmaa.test"
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none dark:border-[#243636] dark:bg-[#0D1414] dark:text-slate-100 dark:focus:border-teal-400"
-                  required
+                  aria-invalid={validationError ? true : undefined}
                 />
-              </div>
+              )}
+            </FormField>
 
-              <div>
-                <label
-                  htmlFor="login-password"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-                >
-                  Password
-                </label>
-                <input
-                  id="login-password"
+            <FormField label="Password" required>
+              {({ controlId }) => (
+                <TextInput
+                  id={controlId}
                   type="password"
                   autoComplete="current-password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-teal-600 focus:outline-none dark:border-[#243636] dark:bg-[#0D1414] dark:text-slate-100 dark:focus:border-teal-400"
-                  required
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="DemoPass123!"
                 />
-              </div>
+              )}
+            </FormField>
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
-              >
-                {submitting ? 'Signing in...' : 'Sign in'}
-              </button>
-            </form>
+            <Button type="submit" level="primary" size="touch" className="w-full" loading={submitting} loadingLabel="Signing in">
+              Sign in
+            </Button>
+          </form>
 
-            <div className="mt-6 border-t border-slate-200 pt-5 dark:border-[#1E2E2E]">
-              <p className="text-sm text-slate-600 dark:text-slate-400">
-                New outpatient? Link your hospital medical record to create a portal account.
+          <section aria-labelledby="demo-accounts-heading" className="mt-8">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="demo-accounts-heading" className="text-section-title text-primary">
+                Demo accounts
+              </h2>
+              <p className="text-caption text-tertiary">
+                Every account uses the password{' '}
+                <span className="font-mono text-secondary">DemoPass123!</span>
               </p>
-              <Link
-                to="/register"
-                className="mt-2.5 inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 hover:text-teal-800 dark:text-teal-400 dark:hover:text-teal-300"
-              >
-                <UserPlus className="h-4 w-4" />
-                Register patient account
-              </Link>
             </div>
-          </section>
+            <p className="mt-1 text-caption text-secondary">Click an account to fill the form.</p>
 
-          {/* Demo accounts quick fill */}
-          <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-7 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-                  Demo accounts
-                </h2>
-                <p className="mt-0.5 text-sm text-slate-600 dark:text-slate-400">
-                  Select any seeded role to fill the sign-in form automatically (shared password:{' '}
-                  <code className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-xs text-slate-800 dark:bg-slate-800 dark:text-slate-200">
-                    DemoPass123!
-                  </code>
-                  ).
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
-              {DEMO_ACCOUNT_PRESETS.map((preset) => {
-                const isSelected = selectedDemoEmail === preset.email;
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {DEMO_GROUPS.map((group) => {
+                const presets = DEMO_ACCOUNT_PRESETS.filter((preset) => preset.role === group.role);
+                if (presets.length === 0) return null;
                 return (
-                  <button
-                    key={preset.email}
-                    type="button"
-                    onClick={() => handleFillDemo(preset)}
-                    className={`group flex flex-col items-start rounded-xl border p-3.5 text-left transition-colors ${
-                      isSelected
-                        ? 'border-teal-600 bg-teal-50/70 dark:border-teal-500 dark:bg-teal-950/40'
-                        : 'border-slate-200 bg-slate-50/60 hover:border-teal-400 hover:bg-teal-50/40 dark:border-[#243636] dark:bg-[#0D1414] dark:hover:border-teal-700 dark:hover:bg-[#162424]'
-                    }`}
-                  >
-                    <div className="flex w-full items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-teal-700 dark:text-teal-400">
-                        {preset.roleLabel}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500 dark:text-slate-400">
-                        {isSelected ? <Check className="h-3.5 w-3.5 text-teal-600" /> : null}
-                        {preset.scope}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">
-                      {preset.name}
-                    </p>
-                    <p className="mt-0.5 truncate font-mono text-xs text-slate-600 dark:text-slate-400">
-                      {preset.email}
-                    </p>
-                    <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">{preset.note}</p>
-                  </button>
+                  <div key={group.role}>
+                    <h3 className="text-subsection-title text-primary">{group.heading}</h3>
+                    <p className="text-caption text-tertiary">{group.note}</p>
+                    <ul className="mt-2 divide-y divide-border overflow-hidden rounded-panel border border-border bg-surface-panel">
+                      {presets.map((preset) => {
+                        const selected = selectedEmail === preset.email;
+                        return (
+                          <li key={preset.email}>
+                            <button
+                              type="button"
+                              onClick={() => fillDemo(preset)}
+                              aria-pressed={selected}
+                              className={[
+                                'flex min-h-[44px] w-full items-center justify-between gap-3 px-3 py-2 text-left',
+                                'transition-colors duration-fast ease-out-token',
+                                selected ? 'bg-action-subtle' : 'hover:bg-surface-subtle',
+                              ].join(' ')}
+                            >
+                              <span className="min-w-0">
+                                <span className="block truncate text-body font-medium text-primary">{preset.name}</span>
+                                <span className="block text-caption text-tertiary">{preset.note}</span>
+                              </span>
+                              <span className="shrink-0 font-mono text-caption text-secondary">{preset.scope}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
                 );
               })}
             </div>
           </section>
+
+          <p className="mt-6 border-t border-border pt-4 text-caption text-tertiary">
+            Demo only. All people, prescriptions, and stock in this app are fictional and it must not be used for real
+            clinical decisions.
+          </p>
+
+          <p className="mt-2 text-caption text-secondary">
+            New patient?{' '}
+            <Link to="/register" className="font-medium text-action hover:underline">
+              Register a patient account
+            </Link>
+          </p>
         </div>
       </div>
+
+      {/* Brand panel: ink, a thermal strip and trace as a quiet instrument motif. */}
+      <aside className="hidden w-[42%] max-w-xl flex-col justify-between bg-sidebar-gradient p-10 lg:flex">
+        <div>
+          <p className="font-condensed text-figure text-ink-text">FlowFarmaa</p>
+          <p className="mt-2 max-w-sm text-body text-ink-muted">
+            Outpatient prescriptions, stock, and cold chain in one calm workspace.
+          </p>
+        </div>
+        <InstrumentMotif />
+        <p className="max-w-sm text-caption text-ink-muted">
+          Every reading, reservation, and dispense is recorded. Nothing changes stock without a ledger entry.
+        </p>
+      </aside>
     </div>
   );
 }

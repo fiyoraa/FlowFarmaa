@@ -1,20 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp, FilePlus2, XCircle } from 'lucide-react';
+import { ChevronDown, ChevronUp, FilePlus2 } from 'lucide-react';
 import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom';
 import { prescriptionsApi } from '../../api/endpoints';
 import type { PrescriptionDetail, PrescriptionStatus } from '../../api/types';
 import { AppShell } from '../../components/layout/AppShell';
-import { Modal } from '../../components/ui/Modal';
-import {
-  EmptyState,
-  ErrorAlert,
-  LoadingState,
-  SuccessBanner,
-} from '../../components/ui/StateFeedback';
-import { Badge, PrescriptionStatusBadge } from '../../components/ui/StatusBadge';
+import { Button, ButtonLink } from '../../components/ui/Button';
+import { Dialog } from '../../components/ui/Dialog';
+import { FilterChip, FilterChipRow } from '../../components/ui/FilterChip';
+import { EmptyState, ErrorAlert, LoadingState, SuccessBanner } from '../../components/ui/StateFeedback';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { PRESCRIPTION_STATUS, plural } from '../../lib/labels';
+import { formatRecordDate } from '../../lib/format';
 
-const CANCELLABLE_STATUSES = new Set<PrescriptionStatus>([
+const CANCELLABLE = new Set<PrescriptionStatus>([
   'SUBMITTED',
   'VERIFIED',
   'PREPARING',
@@ -22,49 +21,47 @@ const CANCELLABLE_STATUSES = new Set<PrescriptionStatus>([
   'NEEDS_ATTENTION',
 ]);
 
-const STATUS_FILTERS: Array<{ value: '' | PrescriptionStatus; label: string }> = [
-  { value: '', label: 'All' },
-  { value: 'SUBMITTED', label: 'Submitted' },
-  { value: 'VERIFIED', label: 'Verified' },
-  { value: 'PREPARING', label: 'Preparing' },
-  { value: 'READY', label: 'Ready' },
-  { value: 'NEEDS_ATTENTION', label: 'Needs attention' },
-  { value: 'DISPENSED', label: 'Dispensed' },
-  { value: 'REJECTED', label: 'Rejected' },
-  { value: 'CANCELLED', label: 'Cancelled' },
+const FILTERS: Array<'' | PrescriptionStatus> = [
+  '',
+  'SUBMITTED',
+  'VERIFIED',
+  'PREPARING',
+  'READY',
+  'NEEDS_ATTENTION',
+  'DISPENSED',
+  'REJECTED',
+  'CANCELLED',
 ];
+
+function filterLabel(status: '' | PrescriptionStatus): string {
+  return status === '' ? 'All' : PRESCRIPTION_STATUS[status].label;
+}
 
 export function DoctorPrescriptionsPage() {
   const queryClient = useQueryClient();
   const location = useLocation();
-  const navState = location.state as { createdNumber?: string } | null;
+  const createdNumber = (location.state as { createdNumber?: string } | null)?.createdNumber;
 
   const [statusFilter, setStatusFilter] = useState<'' | PrescriptionStatus>('');
   const [page, setPage] = useState(1);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<PrescriptionDetail | null>(null);
   const [cancelReason, setCancelReason] = useState('');
-  const [bannerMessage, setBannerMessage] = useState<string | null>(
-    navState?.createdNumber
-      ? `E-prescription ${navState.createdNumber} was submitted to the pharmacy queue.`
-      : null,
+  const [confirmation, setConfirmation] = useState<string | null>(
+    createdNumber ? `Prescription ${createdNumber} sent to the pharmacy.` : null,
   );
 
   const prescriptionsQuery = useQuery({
     queryKey: ['doctor', 'prescriptions', statusFilter, page],
     queryFn: () =>
-      prescriptionsApi.list({
-        status: statusFilter || undefined,
-        page,
-        limit: 15,
-      }),
+      prescriptionsApi.list({ status: statusFilter || undefined, page, limit: 15 }),
   });
 
   const cancelMutation = useMutation({
     mutationFn: ({ id, reason }: { id: string; reason: string }) =>
       prescriptionsApi.cancel(id, { reason: reason.trim() || undefined }),
     onSuccess: (updated) => {
-      setBannerMessage(`Prescription ${updated.prescriptionNumber} has been cancelled.`);
+      setConfirmation(`Prescription ${updated.prescriptionNumber} cancelled.`);
       setCancelTarget(null);
       setCancelReason('');
       void queryClient.invalidateQueries({ queryKey: ['doctor', 'prescriptions'] });
@@ -76,47 +73,48 @@ export function DoctorPrescriptionsPage() {
 
   return (
     <AppShell
-      title="My E-Prescriptions"
-      subtitle="Track submitted prescriptions and cancel active orders if therapy changes"
+      title="My prescriptions"
+      subtitle="What you have prescribed, where each one is, and cancellation when therapy changes"
+      actions={
+        <Button
+          level="primary"
+          icon={<FilePlus2 aria-hidden="true" className="h-4 w-4" />}
+          onClick={() => undefined}
+          className="hidden"
+        >
+          New prescription
+        </Button>
+      }
     >
-      <div className="space-y-5">
-        <SuccessBanner message={bannerMessage} onDismiss={() => setBannerMessage(null)} />
+      <div className="space-y-4">
+        <SuccessBanner message={confirmation} onDismiss={() => setConfirmation(null)} />
 
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter by status">
-            {STATUS_FILTERS.map((opt) => {
-              const active = statusFilter === opt.value;
-              return (
-                <button
-                  key={opt.label}
-                  type="button"
-                  onClick={() => {
-                    setStatusFilter(opt.value);
-                    setPage(1);
-                  }}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
-                    active
-                      ? 'bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950'
-                      : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100 dark:border-[#1E2E2E] dark:bg-[#131D1D] dark:text-slate-300 dark:hover:bg-[#1A2828]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
-          </div>
+          <FilterChipRow label="Filter by status">
+            {FILTERS.map((status) => (
+              <FilterChip
+                key={status || 'all'}
+                label={filterLabel(status)}
+                selected={statusFilter === status}
+                onClick={() => {
+                  setStatusFilter(status);
+                  setPage(1);
+                }}
+              />
+            ))}
+          </FilterChipRow>
 
-          <Link
+          <ButtonLink
             to="/doctor/new"
-            className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+            level="primary"
+            icon={<FilePlus2 aria-hidden="true" className="h-4 w-4" />}
           >
-            <FilePlus2 className="h-4 w-4" />
             New prescription
-          </Link>
+          </ButtonLink>
         </div>
 
         {prescriptionsQuery.isLoading ? (
-          <LoadingState label="Loading your prescriptions..." />
+          <LoadingState label="Loading your prescriptions" />
         ) : prescriptionsQuery.isError ? (
           <ErrorAlert
             error={prescriptionsQuery.error}
@@ -124,210 +122,185 @@ export function DoctorPrescriptionsPage() {
           />
         ) : items.length === 0 ? (
           <EmptyState
-            title="No prescriptions found"
-            description="No e-prescriptions match the selected status filter."
+            title={statusFilter ? `No prescriptions are ${filterLabel(statusFilter).toLowerCase()}` : 'No prescriptions yet'}
+            description={
+              statusFilter
+                ? 'Choose another status, or write a new prescription.'
+                : 'Prescriptions you write appear here with their progress in the pharmacy.'
+            }
+            illustration="clipboard"
             action={
-              <Link
+              <ButtonLink
                 to="/doctor/new"
-                className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-700"
+                level="primary"
+                icon={<FilePlus2 aria-hidden="true" className="h-4 w-4" />}
               >
-                <FilePlus2 className="h-4 w-4" />
-                Create your first e-prescription
-              </Link>
+                Write a prescription
+              </ButtonLink>
             }
           />
         ) : (
-          <div className="space-y-3">
+          <ul className="divide-y divide-border overflow-hidden rounded-panel border border-border">
             {items.map((rx) => {
-              const isExpanded = expandedId === rx.id;
-              const canCancel = CANCELLABLE_STATUSES.has(rx.status);
-
+              const expanded = expandedId === rx.id;
               return (
-                <article
-                  key={rx.id}
-                  className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
+                <li key={rx.id} className="bg-surface-panel">
+                  <div className="flex flex-wrap items-start justify-between gap-3 px-3 py-3">
+                    <div className="min-w-0 space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-sm font-semibold text-slate-900 dark:text-white">
+                        <span className="font-mono text-body font-semibold text-primary">
                           {rx.prescriptionNumber}
                         </span>
-                        <PrescriptionStatusBadge status={rx.status} />
-                        {rx.isCompounded ? <Badge label="Compounded" variant="amber" /> : null}
+                        <StatusBadge family={PRESCRIPTION_STATUS[rx.status].family}>
+                          {PRESCRIPTION_STATUS[rx.status].label}
+                        </StatusBadge>
+                        {rx.isCompounded ? (
+                          <span className="text-caption text-tertiary">Compounded (racikan)</span>
+                        ) : null}
                       </div>
-                      <p className="text-sm text-slate-700 dark:text-slate-300">
-                        Patient:{' '}
-                        <span className="font-medium">{rx.patientName || 'Outpatient'}</span>
+                      <p className="text-body text-secondary">
+                        {rx.patientName || 'Outpatient'}
                         {rx.patientMrn ? (
-                          <span className="ml-1.5 font-mono text-xs text-slate-500 dark:text-slate-400">
-                            ({rx.patientMrn})
-                          </span>
+                          <span className="ml-2 font-mono text-caption">{rx.patientMrn}</span>
                         ) : null}
                       </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        Submitted {new Date(rx.submittedAt).toLocaleString()} · {rx.items.length}{' '}
-                        {rx.items.length === 1 ? 'medication' : 'medications'}
+                      <p className="text-caption text-tertiary">
+                        Submitted {formatRecordDate(rx.submittedAt)}.{' '}
+                        {plural(rx.items.length, 'medication')}
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      {canCancel ? (
-                        <button
-                          type="button"
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        level="secondary"
+                        icon={
+                          expanded ? (
+                            <ChevronUp aria-hidden="true" className="h-4 w-4" />
+                          ) : (
+                            <ChevronDown aria-hidden="true" className="h-4 w-4" />
+                          )
+                        }
+                        onClick={() => setExpandedId(expanded ? null : rx.id)}
+                      >
+                        {expanded ? 'Hide items' : 'View items'}
+                      </Button>
+                      {CANCELLABLE.has(rx.status) ? (
+                        <Button
+                          level="secondary"
                           onClick={() => {
                             setCancelTarget(rx);
                             setCancelReason('');
                           }}
-                          className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-900/60 dark:text-rose-300 dark:hover:bg-rose-950/40"
                         >
-                          <XCircle className="h-3.5 w-3.5" />
-                          Cancel
-                        </button>
+                          Cancel prescription
+                        </Button>
                       ) : null}
-                      <button
-                        type="button"
-                        onClick={() => setExpandedId(isExpanded ? null : rx.id)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-[#243636] dark:text-slate-300 dark:hover:bg-[#1A2828]"
-                      >
-                        {isExpanded ? (
-                          <>
-                            Hide items <ChevronUp className="h-3.5 w-3.5" />
-                          </>
-                        ) : (
-                          <>
-                            View items <ChevronDown className="h-3.5 w-3.5" />
-                          </>
-                        )}
-                      </button>
                     </div>
                   </div>
 
                   {rx.rejectionReason ? (
-                    <p className="mt-2 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:bg-rose-950/40 dark:text-rose-200">
-                      Rejection reason: {rx.rejectionReason}
+                    <p className="mx-3 mb-3 rounded-control border border-danger bg-danger-subtle p-3 text-caption text-danger">
+                      The pharmacy rejected this prescription: {rx.rejectionReason}
                     </p>
                   ) : null}
 
-                  {isExpanded ? (
-                    <div className="mt-4 border-t border-slate-200 pt-3 dark:border-[#1E2E2E]">
+                  {expanded ? (
+                    <div className="border-t border-border px-3 py-3">
                       {rx.clinicalNotes ? (
-                        <p className="mb-3 text-xs text-slate-600 dark:text-slate-400">
-                          <span className="font-semibold">Clinical notes:</span> {rx.clinicalNotes}
+                        <p className="mb-2 text-caption text-secondary">
+                          <span className="font-medium text-primary">Clinical notes:</span>{' '}
+                          {rx.clinicalNotes}
                         </p>
                       ) : null}
-                      <ul className="divide-y divide-slate-100 dark:divide-[#1E2E2E]">
+                      <ul className="divide-y divide-border">
                         {rx.items.map((item) => (
                           <li
                             key={item.id}
-                            className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm"
+                            className="flex flex-wrap items-baseline justify-between gap-2 py-2"
                           >
-                            <div>
-                              <p className="font-medium text-slate-900 dark:text-slate-100">
-                                {item.drugName || 'Medication'}{' '}
+                            <div className="min-w-0">
+                              <p className="text-body text-primary">
+                                {item.drugName || 'Medication'}
                                 {item.drugStrength ? (
-                                  <span className="text-xs text-slate-500">
-                                    ({item.drugStrength})
-                                  </span>
+                                  <span className="text-tertiary"> {item.drugStrength}</span>
                                 ) : null}
                                 {item.isControlled ? (
                                   <span className="ml-2">
-                                    <Badge label="Controlled" variant="amber" />
+                                    <StatusBadge family="warn">Controlled</StatusBadge>
                                   </span>
                                 ) : null}
                               </p>
-                              <p className="text-xs text-slate-600 dark:text-slate-400">
-                                {item.dose} · {item.frequency} · {item.instructions}
+                              <p className="text-caption text-secondary">
+                                {item.dose}, {item.frequency}. {item.instructions}
                               </p>
                             </div>
-                            <span className="font-mono text-xs font-semibold text-slate-800 dark:text-slate-200">
-                              Qty {item.quantity}
+                            <span className="shrink-0 tabular-nums text-caption text-secondary">
+                              {plural(item.quantity, 'unit')}
                             </span>
                           </li>
                         ))}
                       </ul>
                     </div>
                   ) : null}
-                </article>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
 
         {meta && meta.totalPages > 1 ? (
-          <div className="flex items-center justify-between border-t border-slate-200 pt-4 text-sm dark:border-[#1E2E2E]">
-            <span className="text-slate-600 dark:text-slate-400">
-              Page {meta.page} of {meta.totalPages} ({meta.total} total)
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+            <span className="text-caption text-secondary">
+              Page {meta.page} of {meta.totalPages}, {plural(meta.total, 'prescription')}
             </span>
             <div className="flex gap-2">
-              <button
-                type="button"
+              <Button
+                level="secondary"
                 disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium disabled:opacity-40 dark:border-[#243636]"
+                onClick={() => setPage((current) => Math.max(1, current - 1))}
               >
-                Previous
-              </button>
-              <button
-                type="button"
+                Previous page
+              </Button>
+              <Button
+                level="secondary"
                 disabled={page >= meta.totalPages}
-                onClick={() => setPage((p) => p + 1)}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium disabled:opacity-40 dark:border-[#243636]"
+                onClick={() => setPage((current) => current + 1)}
               >
-                Next
-              </button>
+                Next page
+              </Button>
             </div>
           </div>
         ) : null}
       </div>
 
-      <Modal
+      <Dialog
         open={Boolean(cancelTarget)}
-        title={`Cancel ${cancelTarget?.prescriptionNumber ?? ''}?`}
-        description="Cancelling releases any reserved stock back to pharmacy inventory."
+        title={`Cancel prescription ${cancelTarget?.prescriptionNumber ?? ''}`}
+        description="Cancelling releases any reserved stock back to the pharmacy. The prescription cannot be reopened."
         onClose={() => setCancelTarget(null)}
+        confirmLabel="Cancel prescription"
+        confirmLevel="destructive"
+        confirmLoading={cancelMutation.isPending}
+        onConfirm={() => {
+          if (cancelTarget) {
+            cancelMutation.mutate({ id: cancelTarget.id, reason: cancelReason });
+          }
+        }}
+        cancelLabel="Keep prescription"
       >
-        <div className="space-y-4">
-          <ErrorAlert error={cancelMutation.error} />
-          <div>
-            <label
-              htmlFor="cancel-rx-reason"
-              className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-            >
-              Reason for cancellation (optional)
-            </label>
-            <textarea
-              id="cancel-rx-reason"
-              rows={3}
-              value={cancelReason}
-              onChange={(e) => setCancelReason(e.target.value)}
-              placeholder="e.g., Patient switched to alternative outpatient therapy"
-              className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-[#243636] dark:bg-[#0D1414] dark:text-slate-100"
-            />
-          </div>
-          <div className="flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setCancelTarget(null)}
-              className="rounded-lg border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-[#243636] dark:text-slate-300"
-            >
-              Keep prescription
-            </button>
-            <button
-              type="button"
-              disabled={cancelMutation.isPending}
-              onClick={() => {
-                if (cancelTarget) {
-                  cancelMutation.mutate({ id: cancelTarget.id, reason: cancelReason });
-                }
-              }}
-              className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
-            >
-              {cancelMutation.isPending ? 'Cancelling...' : 'Confirm cancellation'}
-            </button>
-          </div>
-        </div>
-      </Modal>
+        <ErrorAlert error={cancelMutation.error} />
+        <label htmlFor="doctor-cancel-reason" className="block text-body font-medium text-primary">
+          Reason for the pharmacy (optional)
+        </label>
+        <textarea
+          id="doctor-cancel-reason"
+          rows={3}
+          value={cancelReason}
+          onChange={(event) => setCancelReason(event.target.value)}
+          placeholder="For example, the patient moved to an alternative therapy"
+          className="mt-1 w-full rounded-control border border-border-strong bg-surface-panel px-3 py-2 text-body text-primary placeholder:text-tertiary"
+        />
+      </Dialog>
     </AppShell>
   );
 }

@@ -110,6 +110,7 @@ Pharmacists and admins are scoped to their own pharmacy (a hospital may have mor
 
 ## Engineering conventions
 
+- Before any UI or copy change, read DESIGN.md and follow it. If a rule here conflicts with a quick fix, the rule wins. Implementation tokens and component rules live in `docs/design-system.md`.
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `test:`, `chore:`). Small, focused commits.
 - No business logic in controllers. Use a service layer + Prisma access.
 - DTOs for all input and output. Never leak password hashes or internal fields.

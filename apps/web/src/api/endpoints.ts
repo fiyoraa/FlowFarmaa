@@ -327,6 +327,9 @@ export const notificationsApi = {
   markAsRead: (id: string) =>
     apiRequest<NotificationItem>(`/notifications/${id}/read`, { method: 'PATCH' }),
 
+  markAsUnread: (id: string) =>
+    apiRequest<NotificationItem>(`/notifications/${id}/unread`, { method: 'PATCH' }),
+
   markAllAsRead: () =>
     apiRequest<{ updatedCount: number }>('/notifications/read-all', { method: 'POST' }),
 };

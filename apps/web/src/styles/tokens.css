@@ -1,0 +1,135 @@
+/*
+ * FlowFarmaa design tokens (DESIGN.md version 2).
+ *
+ * Literal colours live only here and in src/lib/chart-theme.ts.
+ * Contrast pairs are documented in docs/design-system.md and asserted in
+ * src/__tests__/contrast.test.ts.
+ */
+
+:root {
+  --ink: #0e1b33;
+  --ink-deep: #0b1629;
+  --ink-text: #e7eef9;
+  --ink-muted: #a9b8d0;
+  --ink-active: #1d3054;
+  --ink-line: #263857;
+
+  --surface-page: #f2f5f9;
+  --surface-panel: #ffffff;
+  --surface-subtle: #e9eef5;
+  --surface-raised: #ffffff;
+
+  --border: #dce3ec;
+  --border-strong: #757f94;
+
+  --text-primary: #0f1b2d;
+  --text-secondary: #46536a;
+  --text-tertiary: #5b687e;
+
+  --action: #2152e0;
+  --action-hover: #1b44bd;
+  --action-subtle: #e6edfd;
+  --action-contrast: #ffffff;
+
+  /*
+   * Ice is graphics only, but a live trace is a meaningful boundary and must
+   * clear 3:1 against the page. #0A90AF measures 3.42:1 on page and 3.74:1 on
+   * panel; #0A9DBF measured 2.92:1 on page.
+   */
+  --ice: #0a90af;
+  --ice-subtle: #ddf4fa;
+
+  --ok: #167a4d;
+  --ok-subtle: #e3f5eb;
+
+  --warn: #8a5300;
+  --warn-subtle: #fff1d0;
+
+  --danger: #b3261e;
+  --danger-subtle: #fde9e7;
+  --danger-contrast: #ffffff;
+
+  /* Scrim sits under overlays; the hatch line marks out-of-range regions. */
+  --scrim: rgb(7 13 24 / 0.55);
+  --hatch-danger-line: rgb(179 38 30 / 0.22);
+
+  --shadow-rest: 0 1px 0 rgb(14 27 51 / 0.04), 0 1px 2px rgb(14 27 51 / 0.06);
+  --shadow-raised: 0 1px 2px rgb(14 27 51 / 0.06), 0 6px 16px -4px rgb(14 27 51 / 0.12);
+  --shadow-overlay: 0 2px 6px rgb(14 27 51 / 0.08), 0 16px 40px -8px rgb(14 27 51 / 0.24);
+  --panel-highlight: inset 0 1px 0 rgb(255 255 255 / 0.7);
+
+  --gradient-sidebar: linear-gradient(180deg, #0e1b33 0%, #0b1629 100%);
+  --gradient-page: linear-gradient(180deg, #f2f5f9 0%, #eef2f8 100%);
+  --gradient-action: linear-gradient(180deg, #2257e8 0%, #2152e0 100%);
+  --gradient-ice-fill: linear-gradient(180deg, rgb(10 144 175 / 0.28) 0%, rgb(10 144 175 / 0) 100%);
+  --shimmer-sheen: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.7) 50%, transparent 100%);
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --dur-chart: 600ms;
+
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --ink: #070d18;
+  --ink-deep: #050a14;
+  --ink-text: #e6ecf5;
+  --ink-muted: #93a3bd;
+  --ink-active: #16294a;
+  --ink-line: #20334f;
+
+  --surface-page: #0a1220;
+  --surface-panel: #101b2e;
+  --surface-subtle: #1a2a44;
+  --surface-raised: #15233a;
+
+  --border: #243552;
+  --border-strong: #6a7d9d;
+
+  --text-primary: #e6ecf5;
+  --text-secondary: #a9b6cb;
+  --text-tertiary: #8392aa;
+
+  --action: #7fa2ff;
+  --action-hover: #a8beff;
+  /*
+   * A selected queue row carries the patient MRN in text-tertiary on this
+   * fill. #182741 measures 4.74:1 against text-tertiary; #1B2D4D measured
+   * 4.35:1.
+   */
+  --action-subtle: #182741;
+  --action-contrast: #070d18;
+
+  --ice: #3cc8e8;
+  --ice-subtle: #10303b;
+
+  --ok: #4fcb8e;
+  --ok-subtle: #0f2d22;
+
+  --warn: #f0b94a;
+  --warn-subtle: #35290d;
+
+  --danger: #ff8b7e;
+  --danger-subtle: #3a1512;
+  --danger-contrast: #070d18;
+
+  --scrim: rgb(0 0 0 / 0.62);
+  --hatch-danger-line: rgb(255 139 126 / 0.32);
+
+  --shadow-rest: 0 1px 0 rgb(0 0 0 / 0.2), 0 1px 2px rgb(0 0 0 / 0.24);
+  --shadow-raised: 0 1px 2px rgb(0 0 0 / 0.2), 0 6px 16px -4px rgb(0 0 0 / 0.35);
+  --shadow-overlay: 0 2px 6px rgb(0 0 0 / 0.35), 0 16px 40px -8px rgb(0 0 0 / 0.5);
+  --panel-highlight: inset 0 1px 0 rgb(255 255 255 / 0.04);
+
+  --gradient-sidebar: linear-gradient(180deg, #070d18 0%, #050a14 100%);
+  --gradient-page: linear-gradient(180deg, #0a1220 0%, #080f1a 100%);
+  --gradient-action: linear-gradient(180deg, #8aaaff 0%, #7fa2ff 100%);
+  --gradient-ice-fill: linear-gradient(180deg, rgb(60 200 232 / 0.28) 0%, rgb(60 200 232 / 0) 100%);
+  --shimmer-sheen: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 0.06) 50%, transparent 100%);
+
+  color-scheme: dark;
+}

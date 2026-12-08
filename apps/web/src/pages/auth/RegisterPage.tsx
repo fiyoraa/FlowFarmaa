@@ -1,6 +1,9 @@
 import { ArrowLeft, Moon, Pill, Sun } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Button } from '../../components/ui/Button';
+import { FormField, TextInput } from '../../components/ui/FormField';
+import { InlineBanner } from '../../components/ui/InlineBanner';
 import { ErrorAlert } from '../../components/ui/StateFeedback';
 import { getHomeRouteForRole, useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
@@ -22,37 +25,45 @@ export function RegisterPage() {
     return <Navigate to={getHomeRouteForRole(user.role)} replace />;
   }
 
+  /** Fills the form with the seeded patient that is not linked to an account yet. */
+  const useSamplePatient = () => {
+    setMedicalRecordNumber('MRN-2026-0003');
+    setDateOfBirth('1991-01-15');
+    setEmail('citra.demo@flowfarmaa.test');
+    setPassword('DemoPass123!');
+  };
+
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setValidationError(null);
     setSubmitError(null);
 
     if (!email.trim() || !email.includes('@')) {
-      setValidationError('Enter a valid email address.');
+      setValidationError('Enter an email address in the form name@hospital.test.');
       return;
     }
     if (password.length < 8) {
-      setValidationError('Password must be at least 8 characters long.');
+      setValidationError('Use a password of at least 8 characters.');
       return;
     }
     if (!medicalRecordNumber.trim()) {
-      setValidationError('Enter your hospital Medical Record Number (MRN).');
+      setValidationError('Enter the medical record number printed on your hospital card.');
       return;
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dateOfBirth)) {
-      setValidationError('Select a valid date of birth (YYYY-MM-DD).');
+      setValidationError('Choose your date of birth.');
       return;
     }
 
     setSubmitting(true);
     try {
-      const registeredUser = await registerPatient({
+      const registered = await registerPatient({
         email: email.trim(),
         password,
         medicalRecordNumber: medicalRecordNumber.trim(),
         dateOfBirth,
       });
-      navigate(getHomeRouteForRole(registeredUser.role), { replace: true });
+      navigate(getHomeRouteForRole(registered.role), { replace: true });
     } catch (error) {
       setSubmitError(error);
     } finally {
@@ -61,164 +72,125 @@ export function RegisterPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F8F7] px-4 py-6 text-slate-900 sm:px-6 dark:bg-[#0D1414] dark:text-slate-100">
-      <div className="mx-auto max-w-xl space-y-6">
+    <div className="min-h-screen bg-surface-page px-4 py-6 text-body text-primary sm:px-6">
+      <div className="mx-auto max-w-xl space-y-4">
         <header className="flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950">
-              <Pill className="h-5 w-5" />
-            </div>
-            <div>
-              <h1 className="text-base font-bold text-slate-900 dark:text-white">FlowFarmaa</h1>
-              <p className="text-xs text-slate-600 dark:text-slate-400">
-                Patient Portal Registration
-              </p>
-            </div>
+          <div className="flex items-center gap-3">
+            <span className="flex h-9 w-9 items-center justify-center rounded-control bg-action text-action-contrast">
+              <Pill aria-hidden="true" className="h-5 w-5" />
+            </span>
+            <span>
+              <span className="block text-emphasis text-primary">FlowFarmaa</span>
+              <span className="block text-caption text-tertiary">Patient portal</span>
+            </span>
           </div>
           <button
             type="button"
             onClick={toggleTheme}
-            aria-label={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
-            className="rounded-lg border border-slate-200 bg-white p-2 text-slate-700 hover:bg-slate-100 dark:border-[#1E2E2E] dark:bg-[#131D1D] dark:text-slate-200"
+            aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="rounded-control border border-border p-2 text-secondary hover:bg-surface-subtle"
           >
-            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+            {isDark ? (
+              <Sun aria-hidden="true" className="h-4 w-4" />
+            ) : (
+              <Moon aria-hidden="true" className="h-4 w-4" />
+            )}
           </button>
         </header>
 
-        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
+        <section className="panel-surface p-4 sm:p-6">
           <Link
             to="/login"
-            className="inline-flex items-center gap-1.5 text-sm font-medium text-teal-700 hover:text-teal-800 dark:text-teal-400"
+            className="inline-flex items-center gap-2 text-caption font-medium text-action hover:underline"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft aria-hidden="true" className="h-4 w-4" />
             Back to sign in
           </Link>
 
-          <h2 className="mt-4 text-xl font-semibold text-slate-900 dark:text-white">
-            Create patient portal account
-          </h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">
-            Verify your hospital Medical Record Number and date of birth to view prescriptions and
-            book pharmacy pickup slots.
+          <h1 className="mt-3 text-page-title text-primary">Register</h1>
+          <p className="mt-1 text-body text-secondary">
+            Link your hospital medical record to see your prescriptions and choose a pickup time.
           </p>
 
-          <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs text-slate-700 dark:border-[#243636] dark:bg-[#0D1414] dark:text-slate-300">
-            <p className="font-semibold text-slate-900 dark:text-slate-100">
-              Demo registration hint
-            </p>
-            <p className="mt-1">
-              Try unlinked seeded patient{' '}
-              <code className="font-mono font-semibold">MRN-2026-0003</code> with date of birth{' '}
-              <code className="font-mono font-semibold">1991-01-15</code> (or fill directly{' '}
+          <div className="mt-4 rounded-control border border-border bg-surface-subtle p-3">
+            <p className="text-caption text-secondary">
+              Demo only. Use the sample patient to see how registration works.{' '}
               <button
                 type="button"
-                onClick={() => {
-                  setMedicalRecordNumber('MRN-2026-0003');
-                  setDateOfBirth('1991-01-15');
-                  setEmail('citra.demo@flowfarmaa.test');
-                  setPassword('DemoPass123!');
-                }}
-                className="font-semibold text-teal-700 underline hover:text-teal-800 dark:text-teal-400"
+                onClick={useSamplePatient}
+                className="font-medium text-action underline"
               >
-                using sample patient
+                Fill the sample patient
               </button>
-              ).
+              .
             </p>
           </div>
 
-          <form onSubmit={(e) => void handleSubmit(e)} noValidate className="mt-5 space-y-4">
-            {validationError ? (
-              <div
-                role="alert"
-                className="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-sm text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-200"
-              >
-                {validationError}
-              </div>
-            ) : null}
-
+          <form onSubmit={(event) => void handleSubmit(event)} noValidate className="mt-4 space-y-4">
+            {validationError ? <InlineBanner family="danger">{validationError}</InlineBanner> : null}
             <ErrorAlert error={submitError} />
 
             <div className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <label
-                  htmlFor="reg-mrn"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-                >
-                  Medical Record Number (MRN)
-                </label>
-                <input
-                  id="reg-mrn"
-                  type="text"
-                  value={medicalRecordNumber}
-                  onChange={(e) => setMedicalRecordNumber(e.target.value)}
-                  placeholder="MRN-2026-0003"
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 font-mono text-sm text-slate-900 focus:border-teal-600 focus:outline-none dark:border-[#243636] dark:bg-[#0D1414] dark:text-slate-100"
-                  required
+              <FormField label="Medical record number" required>
+                {({ controlId }) => (
+                  <TextInput
+                    id={controlId}
+                    value={medicalRecordNumber}
+                    onChange={(event) => setMedicalRecordNumber(event.target.value)}
+                    placeholder="MRN-2026-0003"
+                    className="font-mono"
+                  />
+                )}
+              </FormField>
+              <FormField label="Date of birth" required>
+                {({ controlId }) => (
+                  <TextInput
+                    id={controlId}
+                    type="date"
+                    value={dateOfBirth}
+                    onChange={(event) => setDateOfBirth(event.target.value)}
+                  />
+                )}
+              </FormField>
+            </div>
+
+            <FormField label="Email address" required>
+              {({ controlId }) => (
+                <TextInput
+                  id={controlId}
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="you@flowfarmaa.test"
                 />
-              </div>
+              )}
+            </FormField>
 
-              <div>
-                <label
-                  htmlFor="reg-dob"
-                  className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-                >
-                  Date of birth
-                </label>
-                <input
-                  id="reg-dob"
-                  type="date"
-                  value={dateOfBirth}
-                  onChange={(e) => setDateOfBirth(e.target.value)}
-                  className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none dark:border-[#243636] dark:bg-[#0D1414] dark:text-slate-100"
-                  required
+            <FormField label="Password" required helper="At least 8 characters.">
+              {({ controlId, describedBy }) => (
+                <TextInput
+                  id={controlId}
+                  type="password"
+                  autoComplete="new-password"
+                  minLength={8}
+                  aria-describedby={describedBy}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
                 />
-              </div>
-            </div>
+              )}
+            </FormField>
 
-            <div>
-              <label
-                htmlFor="reg-email"
-                className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-              >
-                Email address
-              </label>
-              <input
-                id="reg-email"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@flowfarmaa.test"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none dark:border-[#243636] dark:bg-[#0D1414] dark:text-slate-100"
-                required
-              />
-            </div>
-
-            <div>
-              <label
-                htmlFor="reg-password"
-                className="block text-sm font-medium text-slate-800 dark:text-slate-200"
-              >
-                Password (minimum 8 characters)
-              </label>
-              <input
-                id="reg-password"
-                type="password"
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Create a strong password"
-                className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:border-teal-600 focus:outline-none dark:border-[#243636] dark:bg-[#0D1414] dark:text-slate-100"
-                required
-              />
-            </div>
-
-            <button
+            <Button
               type="submit"
-              disabled={submitting}
-              className="w-full rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-teal-700 disabled:opacity-60 dark:bg-teal-500 dark:text-slate-950 dark:hover:bg-teal-400"
+              level="primary"
+              size="touch"
+              className="w-full"
+              loading={submitting}
+              loadingLabel="Creating your account"
             >
-              {submitting ? 'Creating account...' : 'Register & sign in'}
-            </button>
+              Create account
+            </Button>
           </form>
         </section>
       </div>

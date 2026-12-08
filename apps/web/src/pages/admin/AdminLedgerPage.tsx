@@ -3,8 +3,14 @@ import { useState } from 'react';
 import { drugsApi, inventoryApi } from '../../api/endpoints';
 import type { LedgerMovementType } from '../../api/types';
 import { AppShell } from '../../components/layout/AppShell';
+import { Button } from '../../components/ui/Button';
+import { DataTable, TBody, Td, Th, THead, Tr, TableEmptyRow } from '../../components/ui/DataTable';
+import { FilterChip, FilterChipRow } from '../../components/ui/FilterChip';
+import { FormField, Select, TextInput } from '../../components/ui/FormField';
 import { EmptyState, ErrorAlert, LoadingState } from '../../components/ui/StateFeedback';
-import { Badge, LedgerMovementBadge } from '../../components/ui/StatusBadge';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { LEDGER_MOVEMENT, plural } from '../../lib/labels';
+import { formatClock, formatRecordDate } from '../../lib/format';
 
 const MOVEMENT_TYPES: LedgerMovementType[] = [
   'RECEIVE',
@@ -14,6 +20,17 @@ const MOVEMENT_TYPES: LedgerMovementType[] = [
   'ADJUST',
   'DISCARD',
 ];
+
+function signed(value: number): string {
+  return value > 0 ? `+${value}` : String(value);
+}
+
+/** The signed change in a movement hue, never a status colour. */
+function deltaTone(value: number): string {
+  if (value > 0) return 'text-ok';
+  if (value < 0) return 'text-primary';
+  return 'text-tertiary';
+}
 
 export function AdminLedgerPage() {
   const [movementType, setMovementType] = useState<'' | LedgerMovementType>('');
@@ -42,177 +59,181 @@ export function AdminLedgerPage() {
 
   const entries = ledgerQuery.data?.items ?? [];
   const meta = ledgerQuery.data?.meta;
+  const filtered = Boolean(movementType || drugId || fromDate || toDate);
 
   return (
     <AppShell
-      title="Append-Only Stock Ledger"
-      subtitle="Immutable audit trail proving batch quantity_on_hand and quantity_reserved balances"
+      title="Stock ledger"
+      subtitle="Every stock change in order, with who made it and why"
     >
-      <div className="space-y-5">
-        <div className="grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-4 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-          <div>
-            <label htmlFor="ledger-type" className="block text-xs font-medium">
-              Movement type
-            </label>
-            <select
-              id="ledger-type"
-              value={movementType}
-              onChange={(e) => {
-                setMovementType(e.target.value as '' | LedgerMovementType);
-                setPage(1);
-              }}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-[#243636] dark:bg-[#0D1414]"
-            >
-              <option value="">All movements</option>
-              {MOVEMENT_TYPES.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
-              ))}
-            </select>
-          </div>
+      <div className="space-y-4">
+        {/* Filters stay on top, and the latest entries always lead. */}
+        <div className="panel-surface grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <FormField label="Movement type">
+            {({ controlId }) => (
+              <Select
+                id={controlId}
+                value={movementType}
+                onChange={(event) => {
+                  setMovementType(event.target.value as '' | LedgerMovementType);
+                  setPage(1);
+                }}
+                
+              >
+                <option value="">All movements</option>
+                {MOVEMENT_TYPES.map((type) => (
+                  <option key={type} value={type}>
+                    {LEDGER_MOVEMENT[type].label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
 
-          <div>
-            <label htmlFor="ledger-drug" className="block text-xs font-medium">
-              Medication
-            </label>
-            <select
-              id="ledger-drug"
-              value={drugId}
-              onChange={(e) => {
-                setDrugId(e.target.value);
-                setPage(1);
-              }}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-[#243636] dark:bg-[#0D1414]"
-            >
-              <option value="">All drugs</option>
-              {(drugsQuery.data?.items ?? []).map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.genericName}
-                </option>
-              ))}
-            </select>
-          </div>
+          <FormField label="Medication">
+            {({ controlId }) => (
+              <Select
+                id={controlId}
+                value={drugId}
+                onChange={(event) => {
+                  setDrugId(event.target.value);
+                  setPage(1);
+                }}
+                
+              >
+                <option value="">All drugs</option>
+                {(drugsQuery.data?.items ?? []).map((drug) => (
+                  <option key={drug.id} value={drug.id}>
+                    {drug.genericName}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
 
-          <div>
-            <label htmlFor="ledger-from" className="block text-xs font-medium">
-              From date
-            </label>
-            <input
-              id="ledger-from"
-              type="date"
-              value={fromDate}
-              onChange={(e) => {
-                setFromDate(e.target.value);
-                setPage(1);
-              }}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-[#243636] dark:bg-[#0D1414]"
-            />
-          </div>
+          <FormField label="From date">
+            {({ controlId }) => (
+              <TextInput
+                id={controlId}
+                type="date"
+                value={fromDate}
+                onChange={(event) => {
+                  setFromDate(event.target.value);
+                  setPage(1);
+                }}
+              />
+            )}
+          </FormField>
 
-          <div>
-            <label htmlFor="ledger-to" className="block text-xs font-medium">
-              To date
-            </label>
-            <input
-              id="ledger-to"
-              type="date"
-              value={toDate}
-              onChange={(e) => {
-                setToDate(e.target.value);
-                setPage(1);
-              }}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-1.5 text-sm dark:border-[#243636] dark:bg-[#0D1414]"
-            />
-          </div>
+          <FormField label="To date">
+            {({ controlId }) => (
+              <TextInput
+                id={controlId}
+                type="date"
+                value={toDate}
+                onChange={(event) => {
+                  setToDate(event.target.value);
+                  setPage(1);
+                }}
+              />
+            )}
+          </FormField>
         </div>
 
+        <FilterChipRow label="Quick movement filters">
+          {MOVEMENT_TYPES.map((type) => (
+            <FilterChip
+              key={type}
+              label={LEDGER_MOVEMENT[type].label}
+              selected={movementType === type}
+              onClick={() => {
+                setMovementType(movementType === type ? '' : type);
+                setPage(1);
+              }}
+            />
+          ))}
+        </FilterChipRow>
+
         {ledgerQuery.isLoading ? (
-          <LoadingState label="Loading stock ledger entries..." />
+          <LoadingState label="Loading ledger entries" />
         ) : ledgerQuery.isError ? (
           <ErrorAlert error={ledgerQuery.error} onRetry={() => void ledgerQuery.refetch()} />
         ) : entries.length === 0 ? (
           <EmptyState
-            title="No stock ledger entries match filters"
-            description="Adjust date or movement filters to view recorded stock mutations."
+            title={filtered ? 'No ledger entries match these filters' : 'No stock changes yet'}
+            description={
+              filtered
+                ? 'Widen the dates or clear the movement filter. Every stock change is recorded here.'
+                : 'Receive a batch or dispense a prescription and each change appears here, with its balance after.'
+            }
+            illustration="blister"
           />
         ) : (
-          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-slate-200 bg-slate-50 text-xs text-slate-600 dark:border-[#1E2E2E] dark:bg-[#0D1414] dark:text-slate-400">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">Timestamp</th>
-                    <th className="px-4 py-3 font-medium">Type</th>
-                    <th className="px-4 py-3 font-medium">Drug & batch</th>
-                    <th className="px-4 py-3 font-medium">On-hand Δ</th>
-                    <th className="px-4 py-3 font-medium">Reserved Δ</th>
-                    <th className="px-4 py-3 font-medium">Balance after</th>
-                    <th className="px-4 py-3 font-medium">Reason</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-[#1E2E2E]">
-                  {entries.map((entry) => (
-                    <tr key={entry.id} className="hover:bg-slate-50/70 dark:hover:bg-[#1A2828]/40">
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-slate-600 dark:text-slate-400">
-                        {new Date(entry.createdAt).toLocaleString()}
-                      </td>
-                      <td className="px-4 py-3">
-                        <LedgerMovementBadge type={entry.movementType} />
-                      </td>
-                      <td className="px-4 py-3">
-                        <p className="font-medium text-slate-900 dark:text-white">
-                          {entry.drugName}
-                        </p>
-                        <p className="font-mono text-[11px] text-slate-500">{entry.batchNumber}</p>
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs tabular-nums">
-                        {entry.onHandDelta > 0 ? `+${entry.onHandDelta}` : entry.onHandDelta}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs tabular-nums">
-                        {entry.reservedDelta > 0 ? `+${entry.reservedDelta}` : entry.reservedDelta}
-                      </td>
-                      <td className="px-4 py-3 font-mono text-xs tabular-nums">
-                        OH {entry.balanceOnHandAfter} · Res {entry.balanceReservedAfter}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300">
-                        <p>{entry.reason}</p>
-                        {entry.excursionEventId ? (
-                          <span className="mt-1 inline-block">
-                            <Badge label="Cold-chain excursion" variant="rose" />
-                          </span>
-                        ) : null}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <div className="panel-surface overflow-hidden">
+            <DataTable label="Stock ledger entries">
+              <THead>
+                <Tr>
+                  <Th>Time</Th>
+                  <Th>Movement</Th>
+                  <Th>Drug and batch</Th>
+                  <Th numeric>On hand change</Th>
+                  <Th numeric>Reserved change</Th>
+                  <Th numeric>On hand after</Th>
+                  <Th>Reason</Th>
+                </Tr>
+              </THead>
+              <TBody>
+                {entries.map((entry) => (
+                  <Tr key={entry.id}>
+                    <Td mono>
+                      {formatRecordDate(entry.createdAt)}, {formatClock(entry.createdAt)}
+                    </Td>
+                    <Td>
+                      <StatusBadge family={LEDGER_MOVEMENT[entry.movementType].family}>
+                        {LEDGER_MOVEMENT[entry.movementType].label}
+                      </StatusBadge>
+                    </Td>
+                    <Td>
+                      <p className="font-medium text-primary">{entry.drugName}</p>
+                      <p className="font-mono text-caption text-tertiary">{entry.batchNumber}</p>
+                    </Td>
+                    <Td numeric className={deltaTone(entry.onHandDelta)}>
+                      {signed(entry.onHandDelta)}
+                    </Td>
+                    <Td numeric className={deltaTone(entry.reservedDelta)}>
+                      {signed(entry.reservedDelta)}
+                    </Td>
+                    <Td numeric>{entry.balanceOnHandAfter}</Td>
+                    <Td>
+                      <p className="text-secondary">{entry.reason}</p>
+                      {entry.excursionEventId ? (
+                        <span className="mt-1 inline-block">
+                          <StatusBadge family="danger" hatch>
+                            Cold chain
+                          </StatusBadge>
+                        </span>
+                      ) : null}
+                    </Td>
+                  </Tr>
+                ))}
+                {entries.length === 0 ? <TableEmptyRow colSpan={7}>No entries.</TableEmptyRow> : null}
+              </TBody>
+            </DataTable>
           </div>
         )}
 
         {meta && meta.totalPages > 1 ? (
-          <div className="flex items-center justify-between border-t border-slate-200 pt-4 text-sm dark:border-[#1E2E2E]">
-            <span className="text-slate-600 dark:text-slate-400">
-              Page {meta.page} of {meta.totalPages} ({meta.total} entries)
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+            <span className="text-caption text-secondary">
+              Page {meta.page} of {meta.totalPages}, {plural(meta.total, 'entry', 'entries')}
             </span>
             <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium disabled:opacity-40 dark:border-[#243636]"
-              >
-                Previous
-              </button>
-              <button
-                type="button"
-                disabled={page >= meta.totalPages}
-                onClick={() => setPage((p) => p + 1)}
-                className="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium disabled:opacity-40 dark:border-[#243636]"
-              >
-                Next
-              </button>
+              <Button level="secondary" disabled={page <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))}>
+                Previous page
+              </Button>
+              <Button level="secondary" disabled={page >= meta.totalPages} onClick={() => setPage((p) => p + 1)}>
+                Next page
+              </Button>
             </div>
           </div>
         ) : null}

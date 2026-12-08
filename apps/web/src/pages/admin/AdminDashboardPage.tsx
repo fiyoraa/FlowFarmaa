@@ -1,516 +1,533 @@
 import { useQuery } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  CalendarClock,
-  Clock,
-  PackageX,
-  ShieldAlert,
-  ThermometerSnowflake,
-} from 'lucide-react';
+import { ArrowUpRight, Check, CircleAlert, TriangleAlert } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Bar,
   BarChart,
   CartesianGrid,
   ComposedChart,
-  Legend,
   Line,
   ReferenceArea,
-  ReferenceDot,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { analyticsApi, coldChainApi } from '../../api/endpoints';
+import { analyticsApi } from '../../api/endpoints';
 import { AppShell } from '../../components/layout/AppShell';
+import { ChartFrame } from '../../components/ui/ChartFrame';
+import { FilterChip, FilterChipRow } from '../../components/ui/FilterChip';
+import { SimulateFridgeFailure } from '../../components/ui/SimulateFridgeFailure';
+import { Sparkline } from '../../components/ui/Sparkline';
 import { ErrorAlert, LoadingState } from '../../components/ui/StateFeedback';
-import { Badge, BatchStatusBadge, LedgerMovementBadge } from '../../components/ui/StatusBadge';
+import { StatusBadge } from '../../components/ui/StatusBadge';
+import { useTheme } from '../../contexts/ThemeContext';
+import { chartDateLabel, chartPalette } from '../../lib/chart-theme';
+import { formatClock } from '../../lib/format';
+import { BATCH_STATUS, PRESCRIPTION_STATUS, STOCK_ALERT_SEVERITY, plural } from '../../lib/labels';
 
-function formatIdr(amount: number): string {
+function formatIdr(amount: number | string): string {
   return new Intl.NumberFormat('id-ID', {
     style: 'currency',
     currency: 'IDR',
     maximumFractionDigits: 0,
-  }).format(amount);
+  }).format(Number(amount));
+}
+
+interface AttentionItem {
+  /** What the figure counts: "over target", "batches expiring". */
+  figure: number;
+  label: string;
+  /** One line of plain description. */
+  detail: string;
+  to: string;
+  action: string;
+  family: 'danger' | 'warn';
+  /** The trend behind the figure, oldest first. Optional. */
+  trend?: Array<number | null>;
+}
+
+/** One cell of the attention strip: figure, sparkline, one line, one link. */
+function AttentionCell({ item }: { item: AttentionItem }) {
+  const Icon = item.family === 'danger' ? CircleAlert : TriangleAlert;
+  return (
+    <Link
+      to={item.to}
+      className={[
+        'group flex flex-col gap-1 rounded-panel border bg-surface-panel p-4 shadow-rest',
+        'transition-[box-shadow,border-color] duration-base ease-out-token hover:shadow-raised',
+        item.family === 'danger' ? 'border-danger' : 'border-warn',
+      ].join(' ')}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className={[
+            'inline-flex items-center gap-1.5 text-caption font-medium',
+            item.family === 'danger' ? 'text-danger' : 'text-warn',
+          ].join(' ')}
+        >
+          <Icon aria-hidden="true" className="h-3.5 w-3.5" />
+          {item.label}
+        </span>
+        {item.trend ? (
+          <Sparkline
+            values={item.trend}
+            label={`${item.label} trend`}
+            tone={item.family === 'danger' ? 'danger' : 'warn'}
+          />
+        ) : null}
+      </div>
+      <p className="font-figure text-figure tabular-nums text-primary">{item.figure}</p>
+      <p className="min-w-0 text-caption text-secondary">{item.detail}</p>
+      <span className="mt-1 inline-flex items-center gap-1 text-caption font-medium text-action">
+        {item.action}
+        <ArrowUpRight aria-hidden="true" className="h-3 w-3" />
+      </span>
+    </Link>
+  );
 }
 
 export function AdminDashboardPage() {
-  const [days, setDays] = useState<number>(14);
-  const [selectedFridgeId, setSelectedFridgeId] = useState<string>('');
-
-  const refrigeratorsQuery = useQuery({
-    queryKey: ['admin', 'dashboard-refrigerators'],
-    queryFn: coldChainApi.listRefrigerators,
+  const { isDark } = useTheme();
+  const palette = chartPalette(isDark);
+  // The range control remembers its choice for the session.
+  const [days, setDays] = useState(() => {
+    try {
+      const saved = Number(window.sessionStorage.getItem('flowfarmaa_analytics_days'));
+      return [7, 14, 30].includes(saved) ? saved : 14;
+    } catch {
+      return 14;
+    }
   });
 
+  const rememberDays = (value: number) => {
+    setDays(value);
+    try {
+      window.sessionStorage.setItem('flowfarmaa_analytics_days', String(value));
+    } catch {
+      // Ignore storage errors in restricted browser modes.
+    }
+  };
+
   const analyticsQuery = useQuery({
-    queryKey: ['admin', 'analytics', days, selectedFridgeId],
-    queryFn: () =>
-      analyticsApi.getDashboard({
-        days,
-        refrigeratorId: selectedFridgeId || undefined,
-      }),
+    queryKey: ['admin', 'analytics', days],
+    queryFn: () => analyticsApi.getDashboard({ days }),
   });
 
   const data = analyticsQuery.data;
-  const fridges = refrigeratorsQuery.data ?? [];
-
-  const temperatureChartData =
-    data?.coldChainTimeline.points.map((pt) => ({
-      label: pt.bucketTime.slice(5, 16).replace('T', ' '),
-      avgCelsius: pt.avgCelsius,
-      minCelsius: pt.minCelsius,
-      maxCelsius: pt.maxCelsius,
-      hasOutOfRange: pt.hasOutOfRange,
-    })) ?? [];
 
   const waitingChartData =
-    data?.waitingTime.daily.map((d) => ({
-      date: d.date.slice(5),
-      nonCompoundedAvg: d.nonCompoundedAvg,
-      nonCompoundedP90: d.nonCompoundedP90,
-      compoundedAvg: d.compoundedAvg,
-      compoundedP90: d.compoundedP90,
+    data?.waitingTime.daily.map((day) => ({
+      label: chartDateLabel(day.date),
+      nonCompoundedAvg: day.nonCompoundedAvg,
+      nonCompoundedP90: day.nonCompoundedP90,
     })) ?? [];
+
+  const temperatureChartData =
+    data?.coldChainTimeline.points.map((point) => ({
+      label: point.bucketTime.slice(11, 16),
+      avgCelsius: point.avgCelsius,
+      hasOutOfRange: point.hasOutOfRange,
+    })) ?? [];
+
+  const attention: AttentionItem[] = [];
+  if (data) {
+    const overTargetDays = data.waitingTime.daily.filter(
+      (day) =>
+        day.nonCompoundedAvg !== null &&
+        day.nonCompoundedAvg > data.waitingTime.nonCompoundedTargetMinutes,
+    );
+    if (overTargetDays.length > 0) {
+      attention.push({
+        figure: overTargetDays.length,
+        label: 'Days over target',
+        detail: `Waiting time passed ${data.waitingTime.nonCompoundedTargetMinutes} min on ${overTargetDays.length} of the last ${data.days} days.`,
+        to: '/pharmacist',
+        action: 'Review the queue',
+        family: 'warn',
+        trend: data.waitingTime.daily.map((day) => day.nonCompoundedAvg),
+      });
+    }
+
+    const lowStock = data.stockAlerts.filter((alert) => alert.severity === 'LOW_STOCK').length;
+    const outOfStock = data.stockAlerts.filter((alert) => alert.severity === 'STOCK_OUT').length;
+    const expiring = data.nearExpiry.batches.length;
+    if (lowStock + outOfStock + expiring > 0) {
+      attention.push({
+        figure: lowStock + outOfStock + expiring,
+        label: 'Stock to handle',
+        detail:
+          outOfStock > 0
+            ? `${plural(outOfStock, 'drug')} out of stock, ${plural(lowStock, 'drug')} below reorder, ${plural(expiring, 'batch', 'batches')} expiring.`
+            : `${plural(lowStock, 'drug')} below reorder, ${plural(expiring, 'batch', 'batches')} expiring within 60 days.`,
+        to: '/admin/batches',
+        action: 'Check inventory',
+        family: outOfStock > 0 ? 'danger' : 'warn',
+      });
+    }
+
+    const openExcursions = data.coldChainTimeline.excursions.filter(
+      (excursion) => excursion.status === 'ACTIVE',
+    ).length;
+    if (openExcursions > 0) {
+      attention.push({
+        figure: openExcursions,
+        label: openExcursions === 1 ? 'Open excursion' : 'Open excursions',
+        detail: `${data.coldChainTimeline.refrigeratorCode} left the safe range. Batches are quarantined until resolved.`,
+        to: '/admin/cold-chain',
+        action: 'Open cold chain',
+        family: 'danger',
+      });
+    }
+  }
+
+  const waitingSummary = (() => {
+    if (!data) return '';
+    const daysData = data.waitingTime.daily.filter((day) => day.nonCompoundedAvg !== null);
+    if (daysData.length === 0) return 'No dispensed prescriptions in this period yet.';
+    const inTarget = daysData.filter(
+      (day) => (day.nonCompoundedAvg ?? 0) <= data.waitingTime.nonCompoundedTargetMinutes,
+    ).length;
+    return `Waiting time stayed within ${data.waitingTime.nonCompoundedTargetMinutes} min on ${inTarget} of ${daysData.length} days.`;
+  })();
 
   return (
     <AppShell
-      title="Pharmacy Operations Analytics"
-      subtitle={
-        data
-          ? `${data.pharmacyName} · SQL SLA & inventory aggregations + MongoDB cold-chain pipeline`
-          : 'Waiting time SLAs, inventory risks, pickup utilization, and cold-chain telemetry'
-      }
+      title="Analytics"
+      subtitle={`Waiting times, stock, and fridge status for the last ${days} days`}
+      updatedAt={formatClock(new Date())}
+      actions={<SimulateFridgeFailure />}
     >
       <div className="space-y-6">
-        {/* Controls */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex rounded-lg border border-slate-200 bg-white p-1 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-            {[7, 14, 30].map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setDays(d)}
-                className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${
-                  days === d
-                    ? 'bg-teal-600 text-white dark:bg-teal-500 dark:text-slate-950'
-                    : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
-                }`}
-              >
-                Last {d} days
-              </button>
+          <FilterChipRow label="Choose the period">
+            {[7, 14, 30].map((option) => (
+              <FilterChip
+                key={option}
+                label={`Last ${option} days`}
+                selected={days === option}
+                onClick={() => rememberDays(option)}
+              />
             ))}
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label
-              htmlFor="analytics-fridge"
-              className="text-xs font-medium text-slate-600 dark:text-slate-400"
-            >
-              Cold-chain unit:
-            </label>
-            <select
-              id="analytics-fridge"
-              value={selectedFridgeId || data?.coldChainTimeline.refrigeratorId || ''}
-              onChange={(e) => setSelectedFridgeId(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs dark:border-[#243636] dark:bg-[#131D1D]"
-            >
-              {fridges.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.code} — {f.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          </FilterChipRow>
         </div>
 
         {analyticsQuery.isLoading ? (
-          <LoadingState label="Aggregating SQL & MongoDB operational metrics..." />
+          <LoadingState label="Loading analytics" />
         ) : analyticsQuery.isError ? (
           <ErrorAlert error={analyticsQuery.error} onRetry={() => void analyticsQuery.refetch()} />
         ) : data ? (
-          <>
-            {/* Top KPI Cards */}
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>Waiting time (Avg / P90)</span>
-                  <Clock className="h-4 w-4 text-teal-600 dark:text-teal-400" />
+          <div className="stagger-reveal space-y-6">
+            {/* Needs attention: figures, trends, and the screens that fix them. */}
+            <section aria-labelledby="attention-heading">
+              <h2 id="attention-heading" className="text-section-title text-primary">
+                Needs attention
+              </h2>
+              {attention.length === 0 ? (
+                <div className="mt-2 flex items-center gap-2 rounded-panel border border-ok bg-ok-subtle p-4 text-ok">
+                  <Check aria-hidden="true" className="h-4 w-4 shrink-0" />
+                  <p className="text-body">Nothing needs attention today.</p>
                 </div>
-                <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
-                  {data.waitingTime.overallAvgMinutes !== null
-                    ? `${data.waitingTime.overallAvgMinutes}m / ${data.waitingTime.overallP90Minutes ?? '—'}m`
-                    : 'No dispensed Rx'}
-                </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  Targets: {data.waitingTime.nonCompoundedTargetMinutes}m std ·{' '}
-                  {data.waitingTime.compoundedTargetMinutes}m compounded
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>Pickup slot utilization</span>
-                  <CalendarClock className="h-4 w-4 text-sky-600 dark:text-sky-400" />
+              ) : (
+                <div className="mt-2 grid gap-3 lg:grid-cols-3">
+                  {attention.map((item) => (
+                    <AttentionCell key={item.label} item={item} />
+                  ))}
                 </div>
-                <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
-                  {data.pickupMetrics.utilizationPercent}%
-                </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {data.pickupMetrics.totalBooked}/{data.pickupMetrics.totalCapacity} booked ·
-                  No-show {data.pickupMetrics.noShowRatePercent}%
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>Stock-out / Low-stock</span>
-                  <PackageX className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                </div>
-                <p className="mt-2 font-mono text-2xl font-bold tabular-nums text-slate-900 dark:text-white">
-                  {data.stockAlerts.length} SKUs
-                </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {data.stockAlerts.filter((a) => a.severity === 'STOCK_OUT').length} stock-out ·{' '}
-                  {data.stockAlerts.filter((a) => a.severity === 'LOW_STOCK').length} below reorder
-                </p>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span>Near-expiry value at risk</span>
-                  <AlertTriangle className="h-4 w-4 text-rose-600 dark:text-rose-400" />
-                </div>
-                <p className="mt-2 font-mono text-xl font-bold tabular-nums text-rose-700 dark:text-rose-300">
-                  {formatIdr(data.nearExpiry.totalEstimatedValueAtRisk)}
-                </p>
-                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                  {data.nearExpiry.batches.length} batches expiring ≤ 60 days
-                </p>
-              </div>
+              )}
             </section>
 
-            {/* Charts Row 1: Waiting Time vs SLA & Cold Chain Timeline */}
-            <section className="grid gap-6 xl:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Daily waiting time (Avg & P90 minutes) vs SLA targets
-                </h2>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Dashed lines mark {data.waitingTime.nonCompoundedTargetMinutes}m non-compounded
-                  and {data.waitingTime.compoundedTargetMinutes}m compounded targets
-                </p>
-                <div className="mt-4 h-64 w-full">
-                  {waitingChartData.length === 0 ? (
-                    <div className="flex h-full items-center justify-center text-xs text-slate-400">
-                      Dispense prescriptions to populate waiting-time trend
-                    </div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <ComposedChart data={waitingChartData}>
-                        <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} />
-                        <XAxis dataKey="date" tick={{ fontSize: 11 }} />
-                        <YAxis unit="m" tick={{ fontSize: 11 }} />
-                        <Tooltip />
-                        <Legend wrapperStyle={{ fontSize: 11 }} />
-                        <ReferenceLine
-                          y={data.waitingTime.nonCompoundedTargetMinutes}
-                          stroke="#0d9488"
-                          strokeDasharray="4 4"
-                          label={{ value: '30m Std', fontSize: 10, fill: '#0d9488' }}
-                        />
-                        <ReferenceLine
-                          y={data.waitingTime.compoundedTargetMinutes}
-                          stroke="#d97706"
-                          strokeDasharray="4 4"
-                          label={{ value: '60m Comp', fontSize: 10, fill: '#d97706' }}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="nonCompoundedAvg"
-                          name="Non-comp Avg"
-                          stroke="#0d9488"
-                          strokeWidth={2}
-                          connectNulls
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="nonCompoundedP90"
-                          name="Non-comp P90"
-                          stroke="#0284c7"
-                          strokeWidth={2}
-                          strokeDasharray="3 3"
-                          connectNulls
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="compoundedP90"
-                          name="Compounded P90"
-                          stroke="#e11d48"
-                          strokeWidth={2}
-                          connectNulls
-                        />
-                      </ComposedChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-              </div>
+            <div className="grid gap-4 xl:grid-cols-2">
+              <ChartFrame
+                title="Waiting time against target"
+                subtitle="Average minutes from ready to dispensed"
+                action={
+                  <span className="tabular-nums text-caption text-tertiary">
+                    Target {data.waitingTime.nonCompoundedTargetMinutes} min
+                  </span>
+                }
+                plotClassName="h-64"
+                summary={waitingSummary}
+              >
+                {waitingChartData.length < 2 ? (
+                  <p className="flex h-full items-center justify-center text-caption text-tertiary">
+                    Not enough dispensed prescriptions yet to draw a trend.
+                  </p>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart data={waitingChartData} margin={{ top: 8, right: 48, bottom: 0, left: 0 }}>
+                      <CartesianGrid stroke={palette.grid} vertical={false} />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fontSize: 11, fill: palette.axis }}
+                        interval="preserveStartEnd"
+                        tickLine={false}
+                        axisLine={{ stroke: palette.grid }}
+                      />
+                      <YAxis
+                        unit=""
+                        tick={{ fontSize: 11, fill: palette.axis }}
+                        width={36}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+                      <Tooltip
+                        formatter={(value: number | string) => `${value} min`}
+                        contentStyle={{ fontSize: 12, borderRadius: 8 }}
+                      />
+                      <ReferenceLine
+                        y={data.waitingTime.nonCompoundedTargetMinutes}
+                        stroke={palette.warn}
+                        strokeDasharray="4 4"
+                        label={{
+                          value: 'Target',
+                          position: 'right',
+                          fontSize: 11,
+                          fill: palette.warn,
+                        }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="nonCompoundedAvg"
+                        name="Average"
+                        stroke={palette.series}
+                        strokeWidth={2}
+                        connectNulls
+                        dot={{ r: 2, fill: palette.series }}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="nonCompoundedP90"
+                        name="Ninetieth percentile"
+                        stroke={palette.seriesSecondary}
+                        strokeWidth={1.5}
+                        strokeDasharray="3 3"
+                        connectNulls
+                        dot={false}
+                      />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                )}
+              </ChartFrame>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white">
-                      <ThermometerSnowflake className="h-4 w-4 text-sky-600 dark:text-sky-400" />
-                      Cold-chain timeline — {data.coldChainTimeline.refrigeratorCode ?? 'None'}
-                    </h2>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                      Shaded band: {data.coldChainTimeline.minSafeCelsius}–
-                      {data.coldChainTimeline.maxSafeCelsius}°C safe range ·{' '}
-                      {data.coldChainTimeline.excursions.length} excursion incident(s)
-                    </p>
-                  </div>
-                </div>
-                <div className="mt-4 h-64 w-full">
-                  {temperatureChartData.length === 0 ? (
-                    <div className="flex h-full items-center justify-center text-xs text-slate-400">
-                      No sensor temperature logs in selected window
-                    </div>
-                  ) : (
-                    <ResponsiveContainer width="100%" height="100%">
-                      <ComposedChart data={temperatureChartData}>
-                        <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} />
-                        <XAxis dataKey="label" tick={{ fontSize: 10 }} />
-                        <YAxis domain={[-2, 18]} unit="°C" tick={{ fontSize: 11 }} />
-                        <Tooltip />
-                        <Legend wrapperStyle={{ fontSize: 11 }} />
-                        <ReferenceArea
-                          y1={data.coldChainTimeline.minSafeCelsius}
-                          y2={data.coldChainTimeline.maxSafeCelsius}
-                          fill="#10b981"
-                          fillOpacity={0.14}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="avgCelsius"
-                          name="Avg °C"
-                          stroke="#0284c7"
-                          strokeWidth={2}
-                        />
-                        <Line
-                          type="monotone"
-                          dataKey="maxCelsius"
-                          name="Peak °C"
-                          stroke="#e11d48"
-                          strokeWidth={1.5}
-                        />
-                        {temperatureChartData
-                          .filter((pt) => pt.hasOutOfRange)
-                          .map((pt) => (
-                            <ReferenceDot
-                              key={pt.label}
-                              x={pt.label}
-                              y={pt.maxCelsius}
-                              r={5}
-                              fill="#e11d48"
-                              stroke="#ffffff"
-                            />
-                          ))}
-                      </ComposedChart>
-                    </ResponsiveContainer>
-                  )}
-                </div>
-              </div>
-            </section>
+              <ChartFrame
+                title="Temperature history"
+                subtitle={`${data.coldChainTimeline.refrigeratorCode ?? 'Refrigerator'}, last ${data.days} days`}
+                action={
+                  <span className="tabular-nums text-caption text-tertiary">
+                    Safe range {data.coldChainTimeline.minSafeCelsius} to {data.coldChainTimeline.maxSafeCelsius}°C
+                  </span>
+                }
+                plotClassName="h-64"
+                summary={
+                  data.coldChainTimeline.points.some((point) => point.hasOutOfRange)
+                    ? 'The refrigerator left the safe range at least once in this period.'
+                    : 'The refrigerator stayed in the safe range for every reading.'
+                }
+              >
+                {temperatureChartData.length < 2 ? (
+                  <p className="flex h-full items-center justify-center text-caption text-tertiary">
+                    No readings recorded in this period.
+                  </p>
+                ) : (
+                  <ResponsiveContainer width="100%" height="100%">
+                    <ComposedChart data={temperatureChartData} margin={{ top: 8, right: 44, bottom: 0, left: 0 }}>
+                      <CartesianGrid stroke={palette.grid} vertical={false} />
+                      <XAxis
+                        dataKey="label"
+                        tick={{ fontSize: 11, fill: palette.axis }}
+                        interval="preserveStartEnd"
+                        tickLine={false}
+                        axisLine={{ stroke: palette.grid }}
+                      />
+                      <YAxis
+                        domain={[0, 16]}
+                        tick={{ fontSize: 11, fill: palette.axis }}
+                        width={32}
+                        tickLine={false}
+                        axisLine={false}
+                      />
+                      <Tooltip formatter={(value: number | string) => `${value}°C`} contentStyle={{ fontSize: 12, borderRadius: 8 }} />
+                      <ReferenceArea
+                        y1={data.coldChainTimeline.minSafeCelsius}
+                        y2={data.coldChainTimeline.maxSafeCelsius}
+                        fill={palette.safeBand}
+                        fillOpacity={1}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="avgCelsius"
+                        name="Temperature"
+                        stroke={palette.series}
+                        strokeWidth={2}
+                        dot={false}
+                      />
+                    </ComposedChart>
+                  </ResponsiveContainer>
+                )}
+              </ChartFrame>
+            </div>
 
-            {/* Charts Row 2: Prescriptions per status & Top dispensed drugs */}
-            <section className="grid gap-6 xl:grid-cols-2">
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Prescriptions by workflow status
+            <div className="grid gap-4 lg:grid-cols-2">
+              <section aria-labelledby="status-heading" className="panel-surface p-4 sm:p-6">
+                <h2 id="status-heading" className="text-section-title text-primary">
+                  Prescriptions by stage
                 </h2>
-                <div className="mt-4 h-60 w-full">
+                <div className="mt-3 h-52 w-full">
                   {data.prescriptionsByStatus.length === 0 ? (
-                    <div className="flex h-full items-center justify-center text-xs text-slate-400">
-                      No prescriptions in depot yet
-                    </div>
+                    <p className="flex h-full items-center justify-center text-caption text-tertiary">
+                      No prescriptions in this depot yet.
+                    </p>
                   ) : (
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={data.prescriptionsByStatus}>
-                        <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} />
-                        <XAxis dataKey="status" tick={{ fontSize: 10 }} />
-                        <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
-                        <Tooltip />
-                        <Bar
-                          dataKey="count"
-                          name="Prescriptions"
-                          fill="#0d9488"
-                          radius={[4, 4, 0, 0]}
-                        />
+                      <BarChart
+                        data={data.prescriptionsByStatus.map((entry) => ({
+                          ...entry,
+                          label: PRESCRIPTION_STATUS[entry.status].label,
+                        }))}
+                        margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+                      >
+                        <CartesianGrid stroke={palette.grid} vertical={false} />
+                        <XAxis dataKey="label" tick={{ fontSize: 10, fill: palette.axis }} tickLine={false} axisLine={{ stroke: palette.grid }} interval={0} />
+                        <YAxis allowDecimals={false} tick={{ fontSize: 11, fill: palette.axis }} width={28} tickLine={false} axisLine={false} />
+                        <Tooltip formatter={(value: number | string) => String(value)} contentStyle={{ fontSize: 12, borderRadius: 8 }} />
+                        <Bar dataKey="count" name="Prescriptions" fill={palette.series} radius={[4, 4, 0, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   )}
                 </div>
-              </div>
+                <p className="mt-2 text-caption text-secondary">
+                  {data.prescriptionsByStatus.reduce((sum, entry) => sum + entry.count, 0)} prescriptions across every stage.
+                </p>
+              </section>
 
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Top dispensed medications (units)
+              <section aria-labelledby="drugs-heading" className="panel-surface p-4 sm:p-6">
+                <h2 id="drugs-heading" className="text-section-title text-primary">
+                  Most dispensed medications
                 </h2>
-                <div className="mt-4 h-60 w-full">
+                <div className="mt-3 h-52 w-full">
                   {data.topDispensedDrugs.length === 0 ? (
-                    <div className="flex h-full items-center justify-center text-xs text-slate-400">
-                      No dispense ledger entries in selected period
-                    </div>
+                    <p className="flex h-full items-center justify-center text-caption text-tertiary">
+                      Nothing has been dispensed yet in this period.
+                    </p>
                   ) : (
                     <ResponsiveContainer width="100%" height="100%">
-                      <BarChart
-                        data={data.topDispensedDrugs}
-                        layout="vertical"
-                        margin={{ left: 30 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" strokeOpacity={0.2} />
-                        <XAxis type="number" tick={{ fontSize: 11 }} />
+                      <BarChart data={data.topDispensedDrugs} layout="vertical" margin={{ top: 4, right: 16, bottom: 0, left: 0 }}>
+                        <CartesianGrid stroke={palette.grid} horizontal={false} />
+                        <XAxis type="number" tick={{ fontSize: 11, fill: palette.axis }} tickLine={false} axisLine={false} />
                         <YAxis
                           type="category"
                           dataKey="genericName"
                           width={120}
-                          tick={{ fontSize: 10 }}
+                          tick={{ fontSize: 10, fill: palette.axis }}
+                          tickLine={false}
+                          axisLine={false}
                         />
-                        <Tooltip />
-                        <Bar
-                          dataKey="totalUnitsDispensed"
-                          name="Units dispensed"
-                          fill="#0284c7"
-                          radius={[0, 4, 4, 0]}
-                        />
+                        <Tooltip formatter={(value: number | string) => String(value)} contentStyle={{ fontSize: 12, borderRadius: 8 }} />
+                        <Bar dataKey="totalUnitsDispensed" name="Units" fill={palette.series} radius={[0, 4, 4, 0]} />
                       </BarChart>
                     </ResponsiveContainer>
                   )}
                 </div>
-              </div>
-            </section>
+                <p className="mt-2 text-caption text-secondary">
+                  {data.topDispensedDrugs.length === 0
+                    ? 'Dispense a prescription to populate this list.'
+                    : `Units dispensed across ${plural(data.topDispensedDrugs.length, 'medication')}.`}
+                </p>
+              </section>
+            </div>
 
-            {/* Operational Tables Row: Stock Alerts, Near-Expiry Risk, Controlled & Pickup Summary */}
-            <section className="grid gap-6 lg:grid-cols-3">
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Stock-out & low-stock watchlist
+            <div className="grid gap-4 lg:grid-cols-3">
+              <section aria-labelledby="stock-heading" className="panel-surface p-4 sm:p-6">
+                <h2 id="stock-heading" className="text-section-title text-primary">
+                  Low stock
                 </h2>
-                <ul className="mt-3 max-h-64 space-y-2 overflow-y-auto text-xs">
-                  {data.stockAlerts.length === 0 ? (
-                    <li className="text-slate-400">All formulary drugs meet reorder thresholds.</li>
-                  ) : (
-                    data.stockAlerts.map((item) => (
-                      <li
-                        key={item.drugId}
-                        className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 dark:bg-[#0D1414]"
-                      >
-                        <div>
-                          <p className="font-medium text-slate-900 dark:text-slate-100">
-                            {item.genericName}
-                          </p>
-                          <p className="font-mono text-[11px] text-slate-500">
-                            Avail {item.availableQuantity} / Reorder {item.reorderLevel}
+                {data.stockAlerts.length === 0 ? (
+                  <p className="mt-2 text-body text-secondary">Every drug is above its reorder level.</p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-border">
+                    {data.stockAlerts.map((alert) => (
+                      <li key={alert.drugId} className="flex items-center justify-between gap-2 py-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-body text-primary">{alert.genericName}</p>
+                          <p className="tabular-nums text-caption text-secondary">
+                            {alert.availableQuantity} available, reorder at {alert.reorderLevel}
                           </p>
                         </div>
-                        <Badge
-                          label={item.severity === 'STOCK_OUT' ? 'Stock out' : 'Low stock'}
-                          variant={item.severity === 'STOCK_OUT' ? 'rose' : 'amber'}
-                        />
+                        <StatusBadge family={STOCK_ALERT_SEVERITY[alert.severity].family}>
+                          {STOCK_ALERT_SEVERITY[alert.severity].label}
+                        </StatusBadge>
                       </li>
-                    ))
-                  )}
-                </ul>
-              </div>
-
-              <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-                  Near-expiry batches (≤ 60 days)
-                </h2>
-                <ul className="mt-3 max-h-64 space-y-2 overflow-y-auto text-xs">
-                  {data.nearExpiry.batches.length === 0 ? (
-                    <li className="text-slate-400">No batches expiring within 60 days.</li>
-                  ) : (
-                    data.nearExpiry.batches.map((b) => (
-                      <li
-                        key={b.batchId}
-                        className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 dark:bg-[#0D1414]"
-                      >
-                        <div>
-                          <p className="font-medium text-slate-900 dark:text-slate-100">
-                            {b.drugName} ({b.batchNumber})
-                          </p>
-                          <p className="font-mono text-[11px] text-slate-500">
-                            {b.expiryDate} ({b.daysUntilExpiry}d) · {b.quantityOnHand} units
-                          </p>
-                        </div>
-                        <div className="text-right">
-                          <p className="font-mono font-semibold text-rose-700 dark:text-rose-300">
-                            {formatIdr(b.estimatedValueAtRisk)}
-                          </p>
-                          <BatchStatusBadge status={b.status} />
-                        </div>
-                      </li>
-                    ))
-                  )}
-                </ul>
-              </div>
-
-              <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 dark:border-[#1E2E2E] dark:bg-[#131D1D]">
-                <div>
-                  <h2 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white">
-                    <ShieldAlert className="h-4 w-4 text-amber-600" />
-                    Controlled-drug ledger summary
-                  </h2>
-                  <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    Dual-approved controlled prescriptions dispensed:{' '}
-                    <strong className="font-mono text-slate-900 dark:text-white">
-                      {data.controlledDrugSummary.totalControlledPrescriptionsDispensed}
-                    </strong>
-                  </p>
-                  <ul className="mt-3 space-y-1.5 text-xs">
-                    {data.controlledDrugSummary.movementsByType.length === 0 ? (
-                      <li className="text-slate-400">No controlled movements in window.</li>
-                    ) : (
-                      data.controlledDrugSummary.movementsByType.map((m) => (
-                        <li
-                          key={m.movementType}
-                          className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-1.5 dark:bg-[#0D1414]"
-                        >
-                          <LedgerMovementBadge type={m.movementType} />
-                          <span className="font-mono">
-                            {m.totalQuantity} units ({m.entryCount} entries)
-                          </span>
-                        </li>
-                      ))
-                    )}
+                    ))}
                   </ul>
-                </div>
+                )}
+              </section>
 
-                <div className="border-t border-slate-200 pt-3 dark:border-[#1E2E2E]">
-                  <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Pickup booking outcomes
-                  </h3>
-                  <div className="mt-2 grid grid-cols-2 gap-2 font-mono text-xs">
-                    <div className="rounded bg-slate-50 px-2.5 py-1.5 dark:bg-[#0D1414]">
-                      Completed: {data.pickupMetrics.completedCount}
-                    </div>
-                    <div className="rounded bg-slate-50 px-2.5 py-1.5 dark:bg-[#0D1414]">
-                      No-show: {data.pickupMetrics.noShowCount}
-                    </div>
-                    <div className="rounded bg-slate-50 px-2.5 py-1.5 dark:bg-[#0D1414]">
-                      Active: {data.pickupMetrics.activeCount}
-                    </div>
-                    <div className="rounded bg-slate-50 px-2.5 py-1.5 dark:bg-[#0D1414]">
-                      Cancelled: {data.pickupMetrics.cancelledCount}
-                    </div>
+              <section aria-labelledby="expiry-heading" className="panel-surface p-4 sm:p-6">
+                <h2 id="expiry-heading" className="text-section-title text-primary">
+                  Expiring soon
+                </h2>
+                {data.nearExpiry.batches.length === 0 ? (
+                  <p className="mt-2 text-body text-secondary">No batches expire within 60 days.</p>
+                ) : (
+                  <ul className="mt-2 divide-y divide-border">
+                    {data.nearExpiry.batches.map((batch) => (
+                      <li key={batch.batchId} className="flex items-center justify-between gap-2 py-2">
+                        <div className="min-w-0">
+                          <p className="truncate text-body text-primary">
+                            {batch.drugName}{' '}
+                            <span className="font-mono text-caption text-tertiary">{batch.batchNumber}</span>
+                          </p>
+                          <p className="tabular-nums text-caption text-secondary">
+                            {plural(batch.daysUntilExpiry, 'day')} left, {plural(batch.quantityOnHand, 'unit')},{' '}
+                            {formatIdr(batch.estimatedValueAtRisk)}
+                          </p>
+                        </div>
+                        <StatusBadge family={BATCH_STATUS[batch.status].family}>
+                          {BATCH_STATUS[batch.status].label}
+                        </StatusBadge>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+
+              <section aria-labelledby="records-heading" className="panel-surface p-4 sm:p-6">
+                <h2 id="records-heading" className="text-section-title text-primary">
+                  Pickups and controlled drugs
+                </h2>
+                <dl className="mt-2 divide-y divide-border">
+                  <div className="flex items-center justify-between py-2">
+                    <dt className="text-body text-secondary">Slots booked</dt>
+                    <dd className="tabular-nums text-body text-primary">
+                      {data.pickupMetrics.totalBooked} of {data.pickupMetrics.totalCapacity}
+                    </dd>
                   </div>
-                </div>
-              </div>
-            </section>
-          </>
+                  <div className="flex items-center justify-between py-2">
+                    <dt className="text-body text-secondary">Pickups completed</dt>
+                    <dd className="tabular-nums text-body text-primary">{data.pickupMetrics.completedCount}</dd>
+                  </div>
+                  <div className="flex items-center justify-between py-2">
+                    <dt className="text-body text-secondary">No shows</dt>
+                    <dd className="tabular-nums text-body text-primary">{data.pickupMetrics.noShowCount}</dd>
+                  </div>
+                  <div className="flex items-center justify-between py-2">
+                    <dt className="text-body text-secondary">Controlled prescriptions dispensed</dt>
+                    <dd className="tabular-nums text-body text-primary">
+                      {data.controlledDrugSummary.totalControlledPrescriptionsDispensed}
+                    </dd>
+                  </div>
+                </dl>
+                <p className="mt-2 text-caption text-secondary">
+                  {data.pickupMetrics.totalCapacity === 0
+                    ? 'No pickup slots open in this period.'
+                    : `${Math.round((data.pickupMetrics.totalBooked / Math.max(1, data.pickupMetrics.totalCapacity)) * 100)} percent of pickup places are booked.`}
+                </p>
+              </section>
+            </div>
+          </div>
         ) : null}
       </div>
     </AppShell>

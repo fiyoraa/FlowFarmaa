@@ -27,6 +27,7 @@ function resolveInitialTheme(): Theme {
     if (saved === 'dark' || saved === 'light') {
       return saved;
     }
+    // index.html applies the same rule before first paint.
     if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
       return 'dark';
     }
@@ -40,7 +41,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(resolveInitialTheme);
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', theme === 'dark');
+    // Both selectors are set: `dark` keeps legacy `dark:` variants working,
+    // `data-theme` drives the semantic tokens in styles/tokens.css.
+    const root = document.documentElement;
+    root.classList.toggle('dark', theme === 'dark');
+    root.setAttribute('data-theme', theme);
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme);
     } catch {

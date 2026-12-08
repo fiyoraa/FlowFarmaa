@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { saveStoredSession } from '../api/client';
@@ -127,12 +127,14 @@ describe('Cold-Chain Excursions, Patient NEEDS_ATTENTION/AT_RISK & Notifications
     await waitFor(() => {
       expect(screen.getByText('RX-2026-COLD')).toBeInTheDocument();
     });
-    expect(screen.getByText(/Pharmacy review in progress/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/The pharmacy is resolving a stock issue for this prescription/i),
+    ).toBeInTheDocument();
     expect(screen.getByText(/^At risk$/i)).toBeInTheDocument();
     expect(
       screen.getByText(/Cold-chain excursion in FRIDGE-A1 affected prescription stock/i),
     ).toBeInTheDocument();
-    expect(screen.getByText(/You have 1 unread notification/i)).toBeInTheDocument();
+    expect(screen.getByText(/You have 1 unread message/i)).toBeInTheDocument();
   });
 
   it('allows marking notifications read and resolving excursion batches in AdminColdChainPage', async () => {
@@ -188,7 +190,7 @@ describe('Cold-Chain Excursions, Patient NEEDS_ATTENTION/AT_RISK & Notifications
     });
 
     const { unmount } = wrap(<NotificationsPage />);
-    const markBtn = await screen.findByRole('button', { name: /Mark read/i });
+    const markBtn = await screen.findByRole('button', { name: /Mark as read/i });
     fireEvent.click(markBtn);
     await waitFor(() => {
       expect(markReadSpy).toHaveBeenCalledWith('notif-1');
@@ -284,13 +286,13 @@ describe('Cold-Chain Excursions, Patient NEEDS_ATTENTION/AT_RISK & Notifications
       expect(screen.getByText('12.6°C')).toBeInTheDocument();
     });
 
-    fireEvent.change(screen.getByLabelText(/Resolution action for batch batch-a1-uuid/i), {
-      target: { value: 'DISCARD' },
-    });
-    fireEvent.change(screen.getByLabelText(/Justification for batch batch-a1-uuid/i), {
-      target: { value: 'Exceeded 8C threshold' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: /Resolve batch/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Discard batch/i }));
+
+    const reason = await screen.findByLabelText(/Reason, recorded in the ledger/i);
+    fireEvent.change(reason, { target: { value: 'Exceeded 8C threshold' } });
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: /Discard batch/i }),
+    );
 
     await waitFor(() => {
       expect(resolveSpy).toHaveBeenCalledWith('exc-1', 'batch-a1-uuid', {
