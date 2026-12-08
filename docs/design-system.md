@@ -386,11 +386,7 @@ Three Vitest suites and two browser probes check the rules a machine can check. 
 | Every rendering route in `App.tsx` has a title in `src/lib/page-titles.ts` | One name per page |
 | `App.tsx`, `main.tsx`, the shell and every primitive in `src/components/ui` read tokens only | The foundation is clean first |
 
-*Ratchet, not allowlist.* Raw hex outside the two colour files, `rounded-sm/md/lg/xl/2xl/3xl`, and Tailwind palette colour utilities (`text-slate-900`, `bg-teal-50` and the rest) are counted per file in `apps/web/design-system-baseline.json`. The test fails if any count rises or a new offending file appears. Counts may only fall, and stages B to D take every one to zero. Regenerate the baseline after a stage with:
-
-```
-npm run design:baseline --workspace=@flowfarmaa/web
-```
+*Zero drift, no allowlist.* Raw hex outside the two colour files, `rounded-sm/md/lg/xl/2xl/3xl`, and Tailwind palette colour utilities (`text-slate-900`, `bg-teal-50` and the rest) must not appear anywhere. The migration ran to zero in one pass, so the former per-file ratchet and its baseline file are gone; any hit now fails the build with the file that holds it.
 
 *Scope.* A literal colour may exist only in `src/styles/tokens.css` and `src/lib/chart-theme.ts`.
 
@@ -400,8 +396,9 @@ npm run design:baseline --workspace=@flowfarmaa/web
 
 **`src/__tests__/a11y.test.tsx`** runs axe-core in jsdom over the shell and every primitive. Rules that need real geometry (colour contrast, landmarks) are switched off there because contrast is covered above and landmarks belong to the page.
 
-**Browser probes.** Both drive installed Chrome or Edge through the DevTools Protocol with Node's built-in WebSocket, so neither adds a dependency and neither produces an image.
+**Browser probes.** All three drive installed Chrome or Edge through the DevTools Protocol with Node's built-in WebSocket, so none adds a dependency and none produces an image.
 
+- `npm run check:classes --workspace=@flowfarmaa/web` on the demo build. Tailwind silently drops a class it cannot resolve, so a mistyped token such as `bg-danger-subtle/40` compiles to nothing and the colour disappears with no other test noticing. This probe reads the built CSS and fails if a `bg-`, `text-`, `border-`, `outline-`, `rounded-` or `shadow-` class used in `src` was never generated. It caught exactly that mistake on the cold-chain screen.
 - `npm run check:overflow --workspace=@flowfarmaa/web` at a fixed 390 px layout viewport. Fails if any route scrolls horizontally. `--selftest` injects a known 2000 px element and requires the probe to catch it.
 - `npm run check:runtime --workspace=@flowfarmaa/web` on the demo build, every route in both themes. Asserts the tab title, exactly one h1 matching the page name, body colours equal to the theme tokens, IBM Plex Sans actually loaded, and no console error or failed request.
 
@@ -464,6 +461,8 @@ Each stage ends with a wireframe, the implementation, a written review sheet und
 | C | Admin work | Analytics, Inventory, Stock ledger |
 | D | Remaining screens and shell | Patient, Doctor, New prescription, Counter pickups, Counters and slots, Drug formulary, Notifications, Sign in, Register, App shell |
 
-Stage A is complete. Its evidence is in `docs/design-audit/stage-a/review.md`: commands, results, the rubric score and what still needs a person to look at it.
+Stage A is complete. Its evidence is in `docs/design-audit/stage-a/review.md`.
+
+Stages B to D landed as one working tree on 2026-12-08 and are recorded together in `docs/design-audit/stage-b-d/review.md`: commands, results, the rubric score, the three real failures the checks caught, and the gaps carried forward. Every screen now reads the tokens and the shared components, and design drift is at zero.
 
 Screenshots are not produced. Stages B to D were run under an explicit instruction not to take, save or view screenshots and not to install browser automation for image capture. Evidence for each stage is the test output plus a written review sheet; visual judgement is done by the person reviewing in a browser and recorded in that stage's `review.md`. The "before" images in `docs/design-audit/before/` are kept as the historical starting point.
